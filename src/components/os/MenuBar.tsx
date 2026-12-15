@@ -24,7 +24,7 @@ import { useRelayStatus } from '@/hooks/useRelayStatus';
 import { cn } from '@/lib/utils';
 
 const TRIGGER_CLASS =
-  'h-6 rounded px-2 text-[13px] font-normal data-[state=open]:bg-foreground/10';
+  'h-10 rounded-lg px-4 text-[13px] font-normal data-[state=open]:bg-foreground/10';
 
 interface MenuBarProps {
   onOpenCommandPalette: () => void;
@@ -60,13 +60,14 @@ export function MenuBar({ onOpenCommandPalette }: MenuBarProps) {
 
   return (
     <header
-      className="os-menubar-surface fixed inset-x-0 top-0 z-100 flex items-center justify-between gap-2 border-b border-os-window-border/60 px-2 text-[13px]"
+      className="os-menubar-surface fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-2 border-b border-os-window-border/60 px-4 text-[13px]"
       style={{ height: MENUBAR_HEIGHT }}
     >
       <Menubar className="h-auto gap-0 border-0 bg-transparent p-0 shadow-none">
         <MenubarMenu>
           <MenubarTrigger className={cn(TRIGGER_CLASS, 'px-2')} aria-label="System menu">
-            <Zap className="size-3.5 text-primary" aria-hidden />
+            <Zap className="size-5 fill-primary text-primary" aria-hidden />
+            <span className="hidden font-bold tracking-tight lg:inline">LAYER.systems</span>
           </MenubarTrigger>
           <MenubarContent align="start" className="w-56">
             <MenubarItem onSelect={() => openApp('about')}>About this system</MenubarItem>
@@ -167,7 +168,7 @@ export function MenuBar({ onOpenCommandPalette }: MenuBarProps) {
         <ThemeToggle />
         <NotificationsPopover />
         <MenuBarClock />
-        <LoginArea compact />
+        <LoginArea compact className="[&_button]:min-h-8 [&_button]:px-4" />
       </div>
     </header>
   );
@@ -212,7 +213,7 @@ function ThemeToggle() {
   return (
     <Menubar className="h-auto border-0 bg-transparent p-0 shadow-none">
       <MenubarMenu>
-        <MenubarTrigger className="h-6 rounded px-1.5 data-[state=open]:bg-foreground/10" aria-label="Appearance">
+        <MenubarTrigger className="h-10 rounded-lg px-1.5 data-[state=open]:bg-foreground/10" aria-label="Appearance">
           {isDark ? <Moon className="size-3.5" aria-hidden /> : <Sun className="size-3.5" aria-hidden />}
         </MenubarTrigger>
         <MenubarContent align="end" className="w-40">

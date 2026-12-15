@@ -87,13 +87,16 @@ export function OsShell({ boot, syncUrl = false }: OsShellProps) {
   });
 
   if (isMobile) {
-    return <MobileAppShell />;
+    return <>
+      <MobileAppShell onSearch={openPalette} />
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+    </>;
   }
 
   return (
     <div className="h-full overflow-hidden">
       <MenuBar onOpenCommandPalette={openPalette} />
-      <Desktop />
+      <Desktop onSearch={openPalette} />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>
   );

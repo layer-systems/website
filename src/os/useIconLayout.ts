@@ -1,81 +1,85 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useLayoutEffect, useState } from 'react';
 import {
-  defaultDesktopLayout,
   iconLayoutStorageKey,
   loadIconLayout,
   reconcileDesktopLayout,
   reconcileMobileLayout,
-  resetIconLayout,
   saveIconLayout,
   type DesktopSlot,
   type GridGeometry,
   type IconLayout,
 } from './iconLayout';
+import { reconcileFolders, topLevelItems, type AppFolder } from '@/lib/appFolders';
 
-const SAVE_DELAY = 250;
-
-export function useIconLayout(ids: string[], geometry: GridGeometry) {
+export function useIconLayout(ids: string[], geometry: GridGeometry, preserveDesktop = false) {
   const idsKey = ids.join('|');
-  const [layout, setLayout] = useState<IconLayout>(() => loadIconLayout(ids, geometry));
-  const stableIds = useMemo(() => (idsKey ? idsKey.split('|') : []), [idsKey]);
+  const [layout, setLayout] = useState<IconLayout>(loadIconLayout);
+  const appIds = useMemo(() => (idsKey ? idsKey.split('|') : []), [idsKey]);
+  const folders = useMemo(() => reconcileFolders(layout.folders, appIds), [layout.folders, appIds]);
+  const stableIds = useMemo(() => topLevelItems(folders, appIds), [folders, appIds]);
   const stableGeometry = useMemo(
     () => ({ columns: geometry.columns, rows: geometry.rows }),
     [geometry.columns, geometry.rows],
   );
   const normalized = useMemo<IconLayout>(() => ({
+    folders,
     desktop: reconcileDesktopLayout(layout.desktop, stableIds, stableGeometry),
     mobile: reconcileMobileLayout(layout.mobile, stableIds),
-  }), [layout, stableGeometry, stableIds]);
+  }), [folders, layout, stableGeometry, stableIds]);
 
   const dirty = useRef(false);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => {
+  // Commit both arrangements and folder membership in one write before a
+  // launch or rotation can unmount the launcher. Keep the inactive grid raw.
+  useLayoutEffect(() => {
     if (!dirty.current) return;
-    clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      dirty.current = false;
-      saveIconLayout(normalized);
-    }, SAVE_DELAY);
-    return () => clearTimeout(saveTimer.current);
-  }, [normalized]);
+    dirty.current = false;
+    saveIconLayout(layout);
+  }, [layout]);
 
   useEffect(() => {
+    const reload = () => setLayout(loadIconLayout());
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== iconLayoutStorageKey) return;
-      setLayout(loadIconLayout(stableIds, stableGeometry));
+      if (event.key === iconLayoutStorageKey || event.key === null) reload();
     };
     window.addEventListener('storage', onStorage);
-    const onReset = () => setLayout(loadIconLayout(stableIds, stableGeometry));
-    window.addEventListener('icon-layout-reset', onReset);
+    window.addEventListener('icon-layout-reset', reload);
     return () => {
       window.removeEventListener('storage', onStorage);
-      window.removeEventListener('icon-layout-reset', onReset);
+      window.removeEventListener('icon-layout-reset', reload);
     };
-  }, [stableGeometry, stableIds]);
+  }, []);
+
+  const setFolders = useCallback((folders: AppFolder[]) => {
+    dirty.current = true;
+    setLayout((current) => ({ ...current, folders }));
+  }, []);
 
   const setDesktop = useCallback((updater: (slots: DesktopSlot[]) => DesktopSlot[]) => {
     dirty.current = true;
     setLayout((current) => ({
       ...current,
-      desktop: updater(reconcileDesktopLayout(current.desktop, stableIds, stableGeometry)),
+      desktop: updater(reconcileDesktopLayout(current.desktop, stableIds, preserveDesktop ? {
+        ...stableGeometry,
+        // A phone can group icons without clamping a wide desktop arrangement.
+        columns: Math.max(stableGeometry.columns, ...current.desktop.map((slot) => slot.col + 1)),
+        rows: Math.max(stableGeometry.rows, ...current.desktop.map((slot) => slot.row + 1)),
+      } : stableGeometry)),
     }));
-  }, [stableGeometry, stableIds]);
+  }, [preserveDesktop, stableGeometry, stableIds]);
   const setMobile = useCallback((updater: (order: string[]) => string[]) => {
     dirty.current = true;
     setLayout((current) => ({ ...current, mobile: updater(reconcileMobileLayout(current.mobile, stableIds)) }));
   }, [stableIds]);
   const reset = useCallback((profile: 'desktop' | 'mobile' | 'both') => {
-    resetIconLayout(profile);
+    const current = loadIconLayout();
     const next = {
-      desktop: profile === 'mobile' ? normalized.desktop : defaultDesktopLayout(stableIds, stableGeometry),
-      mobile: profile === 'desktop' ? normalized.mobile : [...stableIds],
+      ...current,
+      desktop: profile === 'mobile' ? current.desktop : [],
+      mobile: profile === 'desktop' ? current.mobile : [],
     };
-    dirty.current = false;
-    clearTimeout(saveTimer.current);
     saveIconLayout(next);
-    setLayout(next);
     window.dispatchEvent(new Event('icon-layout-reset'));
-  }, [normalized.desktop, normalized.mobile, stableGeometry, stableIds]);
+  }, []);
 
-  return useMemo(() => ({ layout: normalized, setDesktop, setMobile, reset }), [normalized, reset, setDesktop, setMobile]);
+  return { layout: normalized, items: stableIds, setDesktop, setMobile, setFolders, reset };
 }

@@ -1,3 +1,4 @@
+import { FoldersSchema, type AppFolder } from '@/lib/appFolders';
 import { z } from 'zod';
 
 const STORAGE_KEY = 'nostr:icon-layout';
@@ -10,6 +11,7 @@ export interface DesktopSlot {
 }
 
 export interface IconLayout {
+  folders: AppFolder[];
   desktop: DesktopSlot[];
   mobile: string[];
 }
@@ -27,13 +29,20 @@ const SlotSchema = z.object({
 
 const LayoutSchema = z.object({
   version: z.literal(VERSION),
+  folders: FoldersSchema.catch([]),
   desktop: z.array(SlotSchema).max(200),
   mobile: z.array(z.string().min(1)).max(200),
 });
 
 function firstFree(occupied: Set<string>, geometry: GridGeometry): Omit<DesktopSlot, 'id'> {
   for (let row = 0; row < geometry.rows; row += 1) {
-    for (let col = 0; col < geometry.columns; col += 1) {
+    for (let col = 0; col < Math.min(3, geometry.columns); col += 1) {
+      if (!occupied.has(`${col}:${row}`)) return { col, row };
+    }
+  }
+  // Keep the initial grid compact while allowing free placement across the desktop.
+  for (let row = 0; row < geometry.rows; row += 1) {
+    for (let col = 3; col < geometry.columns; col += 1) {
       if (!occupied.has(`${col}:${row}`)) return { col, row };
     }
   }
@@ -89,18 +98,14 @@ export function reconcileMobileLayout(saved: string[], ids: string[]): string[] 
   return [...ordered, ...ids.filter((id) => !seen.has(id))];
 }
 
-export function loadIconLayout(ids: string[], geometry: GridGeometry): IconLayout {
+export function loadIconLayout(): IconLayout {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { desktop: defaultDesktopLayout(ids, geometry), mobile: [...ids] };
-    const parsed = LayoutSchema.parse(JSON.parse(raw));
-    return {
-      desktop: reconcileDesktopLayout(parsed.desktop, ids, geometry),
-      mobile: reconcileMobileLayout(parsed.mobile, ids),
-    };
+    if (raw) return LayoutSchema.parse(JSON.parse(raw));
   } catch {
-    return { desktop: defaultDesktopLayout(ids, geometry), mobile: [...ids] };
+    // Invalid or unavailable storage falls back to the default arrangement.
   }
+  return { desktop: [], mobile: [], folders: [] };
 }
 
 export function saveIconLayout(layout: IconLayout): void {
@@ -108,14 +113,6 @@ export function saveIconLayout(layout: IconLayout): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, ...layout }));
   } catch {
     // Storage can be unavailable in private browsing; the in-memory layout remains usable.
-  }
-}
-
-export function resetIconLayout(profile: 'desktop' | 'mobile' | 'both'): void {
-  try {
-    if (profile === 'both') localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // The caller still resets its in-memory state.
   }
 }
 
