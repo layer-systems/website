@@ -243,7 +243,7 @@ function HomeScreen({ onOpen, onSearch }: { onOpen: (id: string) => void; onSear
       return;
     }
     const source = home.folders.find((folder) => folder.apps.includes(appId));
-    home.moveOut(appId, { before: drop?.id });
+    home.moveOut(appId, { relativeTo: drop ?? undefined });
     setAnnouncement(`${labelOf(appId)} moved out of ${source?.name ?? 'the folder'}.`);
   };
 

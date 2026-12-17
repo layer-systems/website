@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useLayoutEffect, useState } fr
 import {
   iconLayoutStorageKey,
   loadIconLayout,
+  refreshIconLayout,
   reconcileDesktopLayout,
   reconcileMobileLayout,
   saveIconLayout,
@@ -39,7 +40,7 @@ export function useIconLayout(ids: string[], geometry: GridGeometry, preserveDes
   useEffect(() => {
     const reload = () => setLayout(loadIconLayout());
     const onStorage = (event: StorageEvent) => {
-      if (event.key === iconLayoutStorageKey || event.key === null) reload();
+      if (event.key === iconLayoutStorageKey || event.key === null) setLayout(refreshIconLayout());
     };
     window.addEventListener('storage', onStorage);
     window.addEventListener('icon-layout-reset', reload);

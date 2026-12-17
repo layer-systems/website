@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, FolderPlus, Search } from 'lucide-react';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { isFolderId, MAX_FOLDER_NAME_LENGTH } from '@/lib/appFolders';
@@ -20,14 +20,13 @@ export function HomeDock({ home, onSearch }: { home: HomeScreen; onSearch: () =>
         <Search className="size-4" /> Search apps
       </button>
       <span className="h-5 w-px bg-white/25" />
-      <button type="button" className="flex h-11 items-center gap-2 rounded-full px-4 hover:bg-white/15" onClick={() => {
-        setName('');
-        setSelected([]);
-        setOpen(true);
-      }}>
-        <FolderPlus className="size-4" /> New folder
-      </button>
       <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger className="flex h-11 items-center gap-2 rounded-full px-4 hover:bg-white/15" onClick={() => {
+          setName('');
+          setSelected([]);
+        }}>
+          <FolderPlus className="size-4" /> New folder
+        </DialogTrigger>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-sm">
           <DialogTitle>New folder</DialogTitle>
           <DialogDescription>

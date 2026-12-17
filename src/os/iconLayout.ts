@@ -98,21 +98,35 @@ export function reconcileMobileLayout(saved: string[], ids: string[]): string[] 
   return [...ordered, ...ids.filter((id) => !seen.has(id))];
 }
 
+// The launcher and Settings share a snapshot even when storage is unavailable.
+let snapshot: IconLayout | undefined;
+let unsaved = false;
+
 export function loadIconLayout(): IconLayout {
+  // Other tabs may have changed the layout while the launcher was unmounted.
+  if (unsaved && snapshot) return snapshot;
+  return refreshIconLayout();
+}
+
+export function refreshIconLayout(): IconLayout {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return LayoutSchema.parse(JSON.parse(raw));
+    snapshot = raw ? LayoutSchema.parse(JSON.parse(raw)) : undefined;
+    unsaved = false;
   } catch {
-    // Invalid or unavailable storage falls back to the default arrangement.
+    // Preserve the last usable layout on read errors.
   }
-  return { desktop: [], mobile: [], folders: [] };
+  return snapshot ?? { desktop: [], mobile: [], folders: [] };
 }
 
 export function saveIconLayout(layout: IconLayout): void {
+  snapshot = layout;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, ...layout }));
+    unsaved = false;
   } catch {
-    // Storage can be unavailable in private browsing; the in-memory layout remains usable.
+    unsaved = true;
+    // The in-memory snapshot still survives launcher remounts and resets.
   }
 }
 

@@ -56,6 +56,11 @@ function FolderPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const firstAppRef = useRef<HTMLButtonElement>(null);
+  const launching = useRef(false);
+  const launch = (id: string) => {
+    launching.current = true;
+    onOpenApp(id);
+  };
   const discardDraft = useRef(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [outside, setOutside] = useState<DragPoint | null>(null);
@@ -162,6 +167,18 @@ function FolderPanel({
       />
       <DialogPrimitive.Content
         aria-describedby="folder-view-help"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (launching.current) return;
+          const attr = size === 'desktop' ? 'data-icon-id' : 'data-home-icon-id';
+          for (const id of [folder.id, ...folder.apps]) {
+            const icon = document.querySelector<HTMLButtonElement>(`[${attr}="${CSS.escape(id)}"]`);
+            if (icon) {
+              icon.focus();
+              break;
+            }
+          }
+        }}
         onOpenAutoFocus={(event) => {
           // Focus an app, not the name field: on a phone that would pop up
           // the keyboard every time a folder opens.
@@ -234,7 +251,7 @@ function FolderPanel({
               const isLifted = drag.lifted === id;
               return (
                 <div role="listitem" key={id}>
-                  <HomeIconMenu id={id} home={home} onOpen={() => onOpenApp(id)} announce={setAnnouncement}>
+                  <HomeIconMenu id={id} home={home} onOpen={() => launch(id)} announce={setAnnouncement}>
                     <button
                       ref={index === 0 ? firstAppRef : undefined}
                       type="button"
@@ -245,7 +262,7 @@ function FolderPanel({
                       {...drag.iconProps(id)}
                       onClick={() => {
                         if (drag.consumeClick(id)) return;
-                        onOpenApp(id);
+                        launch(id);
                       }}
                       onKeyDown={(event) => onAppKeyDown(id, event)}
                       style={isDragging ? { translate: `${drag.offset.dx}px ${drag.offset.dy}px` } : undefined}

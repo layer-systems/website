@@ -19,8 +19,8 @@ import type { DesktopSlot, GridGeometry } from '@/os/iconLayout';
 export interface Placement {
   /** Desktop grid cell. Occupied or missing: the first free cell. */
   cell?: { col: number; row: number };
-  /** Mobile order: insert before this item. Missing: right after the folder. */
-  before?: string | null;
+  /** Default to immediately after the source folder. */
+  relativeTo?: { id: string; after: boolean };
 }
 
 function renameSlot(slots: DesktopSlot[], from: string, to: string): DesktopSlot[] {
@@ -29,16 +29,6 @@ function renameSlot(slots: DesktopSlot[], from: string, to: string): DesktopSlot
 
 function renameItem(order: string[], from: string, to: string): string[] {
   return order.map((id) => (id === from ? to : id));
-}
-
-function insertAt(order: string[], id: string, before: string | null | undefined, after: string | undefined): string[] {
-  const without = order.filter((item) => item !== id);
-  let index = without.length;
-  if (before) index = without.indexOf(before);
-  else if (after && without.includes(after)) index = without.indexOf(after) + 1;
-  if (index < 0) index = without.length;
-  without.splice(index, 0, id);
-  return without;
 }
 
 /**
@@ -131,7 +121,12 @@ export function useHomeScreen(viewport: GridGeometry, surface: 'mobile' | 'deskt
     });
     setMobile((order) => {
       const next = collapsed ? renameItem(order, collapsed.folderId, collapsed.remainingAppId) : order;
-      return insertAt(next, appId, placement.before, anchor);
+      const target = placement.relativeTo;
+      // The surviving app inherits both edges of a dissolved folder.
+      const id = !target || target.id === source.id ? anchor : target.id;
+      const index = next.indexOf(id);
+      next.splice(index < 0 ? next.length : index + (target?.after === false ? 0 : 1), 0, appId);
+      return next;
     });
   }, [folders, setDesktop, setFolders, setMobile]);
 

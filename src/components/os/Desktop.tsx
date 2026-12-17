@@ -14,7 +14,7 @@ import { HomeDock } from './HomeDock';
 import { WindowLayer } from './WindowLayer';
 import { useWindowManager } from '@/os/useWindowManager';
 import { MENUBAR_HEIGHT } from '@/os/layout';
-import { swapDesktopSlots, type DesktopSlot, type GridGeometry } from '@/os/iconLayout';
+import { reconcileDesktopLayout, swapDesktopSlots, type DesktopSlot, type GridGeometry } from '@/os/iconLayout';
 import { iconAtPoint, useIconDrag, type DragPoint } from '@/os/useIconDrag';
 import { useHomeScreen } from '@/hooks/useHomeScreen';
 import { isFolderId } from '@/lib/appFolders';
@@ -76,8 +76,17 @@ export function Desktop({ onSearch }: { onSearch: () => void }) {
   const dropAt = useCallback((point: DragPoint, draggedId: string): DesktopDrop => {
     const hit = iconAtPoint(point, 'data-icon-id', draggedId);
     if (hit?.onTile && !isFolderId(draggedId)) return { kind: 'group', id: hit.id };
-    return { kind: 'cell', cell: cellAt(point) };
-  }, [cellAt]);
+    const cell = cellAt(point);
+    // An extracted app has no source cell to swap with. Use the same
+    // collision resolution for its preview and its eventual placement.
+    if (!items.includes(draggedId)) {
+      const resolved = reconcileDesktopLayout(
+        [...slots, { id: draggedId, ...cell }], [...items, draggedId], geometry,
+      );
+      return { kind: 'cell', cell: resolved[resolved.length - 1] };
+    }
+    return { kind: 'cell', cell };
+  }, [cellAt, geometry, items, slots]);
 
   const move = useCallback((id: string, target: Cell) => {
     setDesktop((current) => swapDesktopSlots(current, id, target));

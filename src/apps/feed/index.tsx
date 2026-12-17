@@ -46,9 +46,11 @@ function useFeed({ authors, queryKey }: FeedScopeState, live: boolean) {
         ? { kinds: [1], authors, limit: PAGE_SIZE }
         : { kinds: [1], limit: PAGE_SIZE };
 
-      const events = await nostr.query([filter], {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
-      });
+      const request = AbortSignal.any([signal, AbortSignal.timeout(6000)]);
+      const events = await nostr.query([filter], { signal: request });
+      // NPool can resolve with partial results on abort. Keep the last
+      // successful page in the query cache until a refresh completes.
+      request.throwIfAborted();
 
       return events
         .filter(isRenderableNote)

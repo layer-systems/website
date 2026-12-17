@@ -155,12 +155,16 @@ export function useIconDrag({ onMove, onDrop, onCancel }: Options) {
     window.addEventListener('touchmove', onTouchMove, { passive: false });
     return () => {
       window.removeEventListener('blur', onPointerCancel);
-      if (active.current?.dragging) document.body.classList.remove('os-dragging');
+      if (active.current?.dragging) {
+        document.body.classList.remove('os-dragging');
+        handlers.current.onCancel?.(active.current.id);
+      }
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerCancel);
       window.removeEventListener('touchmove', onTouchMove);
       clearTimeout(active.current?.timer);
+      active.current = null;
     };
   }, [clear]);
 
