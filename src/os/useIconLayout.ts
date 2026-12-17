@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useLayoutEffect, useState } fr
 import {
   iconLayoutStorageKey,
   loadIconLayout,
+  migrateIconLayout,
   refreshIconLayout,
   reconcileDesktopLayout,
   reconcileMobileLayout,
@@ -38,6 +39,7 @@ export function useIconLayout(ids: string[], geometry: GridGeometry, preserveDes
   }, [layout]);
 
   useEffect(() => {
+    migrateIconLayout();
     const reload = () => setLayout(loadIconLayout());
     const onStorage = (event: StorageEvent) => {
       if (event.key === iconLayoutStorageKey || event.key === null) setLayout(refreshIconLayout());

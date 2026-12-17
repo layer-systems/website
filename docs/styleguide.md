@@ -62,15 +62,14 @@ Measured contrast (WCAG 2.1, sRGB), so these are facts rather than intentions:
 | `--foreground` on `--background` | 16.6:1 | 14.9:1 |
 | `--muted-foreground` on `--background` | 4.7:1 | 6.4:1 |
 | `--primary-foreground` on `--primary` | 5.1:1 | 5.4:1 |
-| Desktop icon label (`foreground/80`) on `--os-desktop` | 8.2:1 | 10.7:1 |
 
 `--muted-foreground` clears 4.5:1 with little to spare, which is the point: it is as light
 as it can be while still being safe for real secondary text. Darkening the surface it sits
 on, or lightening it further, breaks that — check before you do either.
 
-One caveat: `--muted-foreground` on `--os-desktop` measures **4.3:1**, just under AA.
-Muted text is never placed directly on the wallpaper for that reason; desktop icon labels
-use `text-foreground/80` instead.
+Desktop icon labels use `.os-icon-label` with white text and a dark text shadow.
+Contrast varies across the twilight wallpaper. Check labels over both light and
+dark areas at desktop and mobile sizes whenever the image or label styling changes.
 
 ### Status
 

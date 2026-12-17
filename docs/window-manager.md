@@ -164,7 +164,11 @@ The last app returns to the home screen when its folder dissolves.
 Use Space and the arrow keys to move icons, Enter to drop and Escape to cancel.
 
 Folder membership, desktop cells and mobile order share one localStorage entry
-(`nostr:icon-layout`). Changes propagate across tabs on the same origin.
+(`nostr:icon-layout:v2`). On first use, the launcher imports the previous
+`nostr:icon-layout` record, including folders if present. Older builds keep
+their own copy. Changes made in those builds after migration stay in that
+copy, so a rollback or an older tab cannot overwrite the new folders.
+Tabs using version 2 share changes on the same origin.
 Layout resets preserve folders. Only apps enabled in the App Store appear.
 
 ## Mobile

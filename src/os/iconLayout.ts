@@ -1,8 +1,9 @@
 import { FoldersSchema, type AppFolder } from '@/lib/appFolders';
 import { z } from 'zod';
 
-const STORAGE_KEY = 'nostr:icon-layout';
-const VERSION = 1;
+const LEGACY_KEY = 'nostr:icon-layout';
+const STORAGE_KEY = 'nostr:icon-layout:v2';
+const VERSION = 2;
 
 export interface DesktopSlot {
   id: string;
@@ -29,9 +30,15 @@ const SlotSchema = z.object({
 
 const LayoutSchema = z.object({
   version: z.literal(VERSION),
-  folders: FoldersSchema.catch([]),
+  folders: FoldersSchema,
   desktop: z.array(SlotSchema).max(200),
   mobile: z.array(z.string().min(1)).max(200),
+});
+
+// Early folder builds also wrote version 1. Preserve their folders if present.
+const LegacyLayoutSchema = LayoutSchema.extend({
+  version: z.literal(1),
+  folders: FoldersSchema.catch([]),
 });
 
 function firstFree(occupied: Set<string>, geometry: GridGeometry): Omit<DesktopSlot, 'id'> {
@@ -108,10 +115,26 @@ export function loadIconLayout(): IconLayout {
   return refreshIconLayout();
 }
 
+// Run after mount so rendering stays read-only. Older clients can continue
+// writing the original key without touching the imported folder layout.
+export function migrateIconLayout(): void {
+  if (!snapshot || unsaved) return;
+  try {
+    if (localStorage.getItem(STORAGE_KEY) === null) saveIconLayout(snapshot);
+  } catch {
+    // The launcher can still use the in-memory layout.
+  }
+}
+
 export function refreshIconLayout(): IconLayout {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    snapshot = raw ? LayoutSchema.parse(JSON.parse(raw)) : undefined;
+    if (raw !== null) {
+      snapshot = LayoutSchema.parse(JSON.parse(raw));
+    } else {
+      const legacy = localStorage.getItem(LEGACY_KEY);
+      snapshot = legacy === null ? undefined : LegacyLayoutSchema.parse(JSON.parse(legacy));
+    }
     unsaved = false;
   } catch {
     // Preserve the last usable layout on read errors.
@@ -122,7 +145,7 @@ export function refreshIconLayout(): IconLayout {
 export function saveIconLayout(layout: IconLayout): void {
   snapshot = layout;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, ...layout }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...layout, version: VERSION }));
     unsaved = false;
   } catch {
     unsaved = true;
