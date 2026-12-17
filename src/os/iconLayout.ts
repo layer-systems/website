@@ -1,7 +1,9 @@
+import { FoldersSchema, type AppFolder } from '@/lib/appFolders';
 import { z } from 'zod';
 
-const STORAGE_KEY = 'nostr:icon-layout';
-const VERSION = 1;
+const LEGACY_KEY = 'nostr:icon-layout';
+const STORAGE_KEY = 'nostr:icon-layout:v2';
+const VERSION = 2;
 
 export interface DesktopSlot {
   id: string;
@@ -10,6 +12,7 @@ export interface DesktopSlot {
 }
 
 export interface IconLayout {
+  folders: AppFolder[];
   desktop: DesktopSlot[];
   mobile: string[];
 }
@@ -27,13 +30,26 @@ const SlotSchema = z.object({
 
 const LayoutSchema = z.object({
   version: z.literal(VERSION),
+  folders: FoldersSchema,
   desktop: z.array(SlotSchema).max(200),
   mobile: z.array(z.string().min(1)).max(200),
 });
 
+// Early folder builds also wrote version 1. Preserve their folders if present.
+const LegacyLayoutSchema = LayoutSchema.extend({
+  version: z.literal(1),
+  folders: FoldersSchema.catch([]),
+});
+
 function firstFree(occupied: Set<string>, geometry: GridGeometry): Omit<DesktopSlot, 'id'> {
   for (let row = 0; row < geometry.rows; row += 1) {
-    for (let col = 0; col < geometry.columns; col += 1) {
+    for (let col = 0; col < Math.min(3, geometry.columns); col += 1) {
+      if (!occupied.has(`${col}:${row}`)) return { col, row };
+    }
+  }
+  // Keep the initial grid compact while allowing free placement across the desktop.
+  for (let row = 0; row < geometry.rows; row += 1) {
+    for (let col = 3; col < geometry.columns; col += 1) {
       if (!occupied.has(`${col}:${row}`)) return { col, row };
     }
   }
@@ -89,33 +105,51 @@ export function reconcileMobileLayout(saved: string[], ids: string[]): string[] 
   return [...ordered, ...ids.filter((id) => !seen.has(id))];
 }
 
-export function loadIconLayout(ids: string[], geometry: GridGeometry): IconLayout {
+// The launcher and Settings share a snapshot even when storage is unavailable.
+let snapshot: IconLayout | undefined;
+let unsaved = false;
+
+export function loadIconLayout(): IconLayout {
+  // Other tabs may have changed the layout while the launcher was unmounted.
+  if (unsaved && snapshot) return snapshot;
+  return refreshIconLayout();
+}
+
+// Run after mount so rendering stays read-only. Older clients can continue
+// writing the original key without touching the imported folder layout.
+export function migrateIconLayout(): void {
+  if (!snapshot || unsaved) return;
+  try {
+    if (localStorage.getItem(STORAGE_KEY) === null) saveIconLayout(snapshot);
+  } catch {
+    // The launcher can still use the in-memory layout.
+  }
+}
+
+export function refreshIconLayout(): IconLayout {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { desktop: defaultDesktopLayout(ids, geometry), mobile: [...ids] };
-    const parsed = LayoutSchema.parse(JSON.parse(raw));
-    return {
-      desktop: reconcileDesktopLayout(parsed.desktop, ids, geometry),
-      mobile: reconcileMobileLayout(parsed.mobile, ids),
-    };
+    if (raw !== null) {
+      snapshot = LayoutSchema.parse(JSON.parse(raw));
+    } else {
+      const legacy = localStorage.getItem(LEGACY_KEY);
+      snapshot = legacy === null ? undefined : LegacyLayoutSchema.parse(JSON.parse(legacy));
+    }
+    unsaved = false;
   } catch {
-    return { desktop: defaultDesktopLayout(ids, geometry), mobile: [...ids] };
+    // Preserve the last usable layout on read errors.
   }
+  return snapshot ?? { desktop: [], mobile: [], folders: [] };
 }
 
 export function saveIconLayout(layout: IconLayout): void {
+  snapshot = layout;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, ...layout }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...layout, version: VERSION }));
+    unsaved = false;
   } catch {
-    // Storage can be unavailable in private browsing; the in-memory layout remains usable.
-  }
-}
-
-export function resetIconLayout(profile: 'desktop' | 'mobile' | 'both'): void {
-  try {
-    if (profile === 'both') localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // The caller still resets its in-memory state.
+    unsaved = true;
+    // The in-memory snapshot still survives launcher remounts and resets.
   }
 }
 

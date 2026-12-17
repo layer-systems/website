@@ -1,7 +1,7 @@
 import type { Rect, Size, WindowState } from './types';
 
 /** Height of the fixed menu bar in pixels. */
-export const MENUBAR_HEIGHT = 28;
+export const MENUBAR_HEIGHT = 48;
 
 /** Minimum number of pixels of a window that must stay inside the viewport. */
 const KEEP_VISIBLE = 80;

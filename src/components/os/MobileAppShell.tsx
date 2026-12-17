@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, LayoutGrid, Zap } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -15,19 +15,22 @@ import {
 } from '@/components/ui/sheet';
 import { useWindowManager } from '@/os/useWindowManager';
 import { getApp } from '@/os/registry';
-import { useEnabledApps } from '@/os/useEnabledApps';
 import { cn } from '@/lib/utils';
 import type { AppParams } from '@/os/types';
-import { useIconLayout } from '@/os/useIconLayout';
-
-const MOBILE_DRAG_THRESHOLD = 8;
+import { useHomeScreen } from '@/hooks/useHomeScreen';
+import { iconAtPoint, useIconDrag, type DragPoint } from '@/os/useIconDrag';
+import { isFolderId } from '@/lib/appFolders';
+import { HomeDock } from './HomeDock';
+import { FolderView } from './FolderView';
+import { AppGlyph, FolderGlyph } from './HomeGlyph';
+import { HomeIconMenu } from './HomeIconMenu';
 
 /**
  * On a phone the window metaphor only gets in the way, so the same apps and
  * the same window state are presented as a home screen plus one full-screen
  * app at a time.
  */
-export function MobileAppShell() {
+export function MobileAppShell({ onSearch }: { onSearch: () => void }) {
   const {
     windows,
     focusedId,
@@ -77,7 +80,7 @@ export function MobileAppShell() {
           </button>
         ) : (
           <span className="flex items-center gap-1.5 text-sm font-semibold">
-            <Zap className="size-4 text-primary" aria-hidden />
+            <Zap className="size-5 fill-primary text-primary" aria-hidden />
             LAYER.systems
           </span>
         )}
@@ -153,27 +156,42 @@ export function MobileAppShell() {
             </Suspense>
           </ErrorBoundary>
         ) : (
-          <HomeScreen onOpen={openApp} />
+          <HomeScreen onOpen={openApp} onSearch={onSearch} />
         )}
       </div>
     </div>
   );
 }
 
-function HomeScreen({ onOpen }: { onOpen: (id: string) => void }) {
-  const { desktopApps: apps } = useEnabledApps();
+/** What dropping a dragged app here does: join `id` into a folder, or move in front of it. */
+interface DropTarget {
+  id: string;
+  group: boolean;
+  after: boolean;
+}
+
+/** Over another icon's tile groups (apps only — folders don't nest); over its label or edge reorders. */
+function dropTargetAt(point: DragPoint, draggedId: string): DropTarget | null {
+  const hit = iconAtPoint(point, 'data-home-icon-id', draggedId);
+  if (!hit) return null;
+  const tile = document.querySelector(`[data-home-icon-id="${CSS.escape(hit.id)}"]`)?.getBoundingClientRect();
+  return {
+    id: hit.id,
+    group: hit.onTile && !isFolderId(draggedId),
+    after: Boolean(tile && point.x > tile.left + tile.width / 2),
+  };
+}
+
+function HomeScreen({ onOpen, onSearch }: { onOpen: (id: string) => void; onSearch: () => void }) {
   const [columns, setColumns] = useState(() => window.innerWidth < 480 ? 3 : 4);
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [target, setTarget] = useState<string | null>(null);
+  const [target, setTarget] = useState<DropTarget | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [pickedOrder, setPickedOrder] = useState<string[] | null>(null);
+  const [openFolder, setOpenFolder] = useState<{ id: string; renaming: boolean } | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const dragStart = useRef<{ id: string; pointerId: number; x: number; y: number; moved: boolean } | null>(null);
-  const suppressClick = useRef(false);
-  const targetRef = useRef<string | null>(null);
-  const { layout, setMobile } = useIconLayout(apps.map((app) => app.id), { columns, rows: Math.max(8, Math.ceil(apps.length / columns) + 4) });
-  const byId = useMemo(() => new Map(apps.map((app) => [app.id, app])), [apps]);
-  const orderedApps = layout.mobile.map((id) => byId.get(id)).filter((app): app is NonNullable<typeof app> => Boolean(app));
+  const home = useHomeScreen({ columns, rows: 8 }, 'mobile');
+  const { appsById, foldersById, layout, setMobile, labelOf } = home;
+  const order = layout.mobile;
 
   useEffect(() => {
     const onResize = () => setColumns(window.innerWidth < 480 ? 3 : 4);
@@ -182,56 +200,60 @@ function HomeScreen({ onOpen }: { onOpen: (id: string) => void }) {
   }, []);
 
   const reorder = useCallback((id: string, beforeId: string | null) => {
-    setMobile((order) => {
-      const without = order.filter((item) => item !== id);
+    setMobile((current) => {
+      const without = current.filter((item) => item !== id);
       const index = beforeId ? without.indexOf(beforeId) : without.length;
       const next = [...without];
       next.splice(index < 0 ? next.length : index, 0, id);
       return next;
     });
-    const position = beforeId ? Math.max(1, layout.mobile.indexOf(beforeId) + 1) : layout.mobile.length;
-    setAnnouncement(`${id} moved to position ${position}.`);
-  }, [layout.mobile, setAnnouncement, setMobile]);
+    const without = order.filter((item) => item !== id);
+    const position = beforeId ? Math.max(0, without.indexOf(beforeId)) + 1 : order.length;
+    setAnnouncement(`${labelOf(id)} moved to position ${position}.`);
+  }, [labelOf, order, setMobile]);
 
-  useEffect(() => {
-    const onMove = (event: PointerEvent) => {
-      const active = dragStart.current;
-      if (!active || event.pointerId !== active.pointerId) return;
-      if (!active.moved && Math.hypot(event.clientX - active.x, event.clientY - active.y) < MOBILE_DRAG_THRESHOLD) return;
-      active.moved = true;
-      setDragging(active.id);
-      const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-home-icon-id]');
-      const nextTarget = hit?.dataset.homeIconId ?? null;
-      targetRef.current = nextTarget;
-      setTarget(nextTarget);
-    };
-    const onEnd = (event: PointerEvent) => {
-      const active = dragStart.current;
-      if (!active || event.pointerId !== active.pointerId) return;
-      if (active.moved) {
-        suppressClick.current = true;
-        const target = targetRef.current;
-        if (event.type === 'pointerup' && target && target !== active.id) {
-          reorder(active.id, target);
-        }
-      }
-      dragStart.current = null;
-      setDragging(null);
-      targetRef.current = null;
+  const group = useCallback((draggedId: string, targetId: string) => {
+    const folder = home.merge(draggedId, targetId);
+    if (!folder) return;
+    setAnnouncement(isFolderId(targetId)
+      ? `${labelOf(draggedId)} added to ${folder.name}.`
+      : `New folder ${folder.name} with ${labelOf(targetId)} and ${labelOf(draggedId)}.`);
+  }, [home, labelOf]);
+
+  const drag = useIconDrag({
+    onMove: (id, point) => setTarget(dropTargetAt(point, id)),
+    onDrop: (id, point) => {
       setTarget(null);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onEnd);
-    window.addEventListener('pointercancel', onEnd);
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onEnd);
-      window.removeEventListener('pointercancel', onEnd);
-    };
-  }, [reorder]);
+      const drop = dropTargetAt(point, id);
+      if (drop?.group) group(id, drop.id);
+      else if (drop) {
+        const others = order.filter((item) => item !== id);
+        reorder(id, drop.after ? others[others.indexOf(drop.id) + 1] ?? null : drop.id);
+      }
+    },
+    onCancel: () => setTarget(null),
+  });
+
+  const dropOutOfFolder = (appId: string, point: DragPoint) => {
+    setTarget(null);
+    setOpenFolder(null);
+    const drop = dropTargetAt(point, appId);
+    if (drop?.group) {
+      group(appId, drop.id);
+      return;
+    }
+    const source = home.folders.find((folder) => folder.apps.includes(appId));
+    home.moveOut(appId, { relativeTo: drop ?? undefined });
+    setAnnouncement(`${labelOf(appId)} moved out of ${source?.name ?? 'the folder'}.`);
+  };
+
+  const openItem = (id: string) => {
+    if (isFolderId(id)) setOpenFolder({ id, renaming: false });
+    else onOpen(id);
+  };
 
   const onKeyDown = (id: string, event: React.KeyboardEvent<HTMLButtonElement>) => {
-    const index = layout.mobile.indexOf(id);
+    const index = order.indexOf(id);
     if (event.key === 'Escape' && picked) {
       event.preventDefault();
       if (pickedOrder) setMobile(() => pickedOrder);
@@ -245,67 +267,102 @@ function HomeScreen({ onOpen }: { onOpen: (id: string) => void }) {
       if (picked === id) {
         setPicked(null);
         setPickedOrder(null);
-        setAnnouncement(`${id} dropped at position ${index + 1}.`);
+        setAnnouncement(`${labelOf(id)} dropped at position ${index + 1}.`);
       } else {
         setPicked(id);
-        setPickedOrder(layout.mobile);
-        setAnnouncement(`${id} picked up. Use arrow keys to reorder, Enter to drop, Escape to cancel.`);
+        setPickedOrder(order);
+        setAnnouncement(`${labelOf(id)} picked up. Use arrow keys to reorder, Enter to drop, Escape to cancel. To group it into a folder, open its menu with Shift+F10.`);
       }
       return;
     }
-    if (!picked) return;
+    if (picked !== id) return;
     const offset = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : event.key === 'ArrowUp' ? -columns : event.key === 'ArrowDown' ? columns : 0;
     if (!offset) return;
     event.preventDefault();
-    const nextIndex = Math.max(0, Math.min(layout.mobile.length - 1, index + offset));
-    setMobile((order) => {
-      const without = order.filter((item) => item !== id);
+    const nextIndex = Math.max(0, Math.min(order.length - 1, index + offset));
+    setMobile((current) => {
+      const without = current.filter((item) => item !== id);
       const targetIndex = Math.max(0, Math.min(without.length, nextIndex));
       const next = [...without];
       next.splice(targetIndex, 0, id);
       return next;
     });
-    setAnnouncement(`${id} moved to position ${nextIndex + 1}.`);
+    setAnnouncement(`${labelOf(id)} moved to position ${nextIndex + 1}.`);
   };
 
   return (
-    <div className="os-desktop-surface h-full overflow-y-auto p-6">
-      <div className="grid grid-cols-3 gap-4 min-[480px]:grid-cols-4">
-        {orderedApps.map((app) => (
-          <button
-            key={app.id}
-            type="button"
-            data-home-icon-id={app.id}
-            aria-pressed={picked === app.id || undefined}
-            aria-describedby={picked === app.id ? 'mobile-icon-layout-status' : undefined}
-            onPointerDown={(event) => {
-              if (event.button !== 0 || !event.isPrimary) return;
-              suppressClick.current = false;
-              event.currentTarget.setPointerCapture(event.pointerId);
-              dragStart.current = { id: app.id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
-            }}
-            onClick={() => {
-              if (suppressClick.current) {
-                suppressClick.current = false;
-                return;
-              }
-              onOpen(app.id);
-            }}
-            onKeyDown={(event) => onKeyDown(app.id, event)}
-            className={cn(
-              'touch-none select-none flex flex-col items-center gap-2 rounded-xl p-2 transition-[transform,background-color,box-shadow] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95',
-              dragging === app.id && 'scale-105 bg-primary/15 shadow-lg',
-              target === app.id && dragging !== app.id && 'bg-primary/10 ring-2 ring-primary/50',
-              picked === app.id && 'bg-primary/15',
-            )}
-          >
-            <span className="flex size-14 items-center justify-center rounded-2xl border border-os-window-border bg-background shadow-sm">
-              <app.icon className="size-7 text-primary" aria-hidden />
-            </span>
-            <span className="text-center text-xs font-medium leading-tight">{app.title}</span>
-          </button>
-        ))}
+    <div className="os-desktop-surface relative h-full">
+      <div className="grid h-[calc(100%-5.5rem)] content-start grid-cols-3 gap-x-2 gap-y-4 overflow-y-auto px-4 py-6 min-[480px]:grid-cols-4">
+        {order.map((id) => {
+          const folder = foldersById.get(id);
+          const app = appsById.get(id);
+          if (!folder && !app) return null;
+          const isDragging = drag.dragging === id;
+          const isLifted = drag.lifted === id;
+          const merging = target?.id === id && target.group;
+          const insert = target?.id === id && !target.group;
+          return (
+            <HomeIconMenu
+              key={id}
+              id={id}
+              home={home}
+              announce={setAnnouncement}
+              onOpen={() => openItem(id)}
+              onRename={folder ? () => setOpenFolder({ id, renaming: true }) : undefined}
+            >
+              <button
+                type="button"
+                data-home-icon-id={id}
+                aria-label={folder
+                  ? `Folder ${folder.name}, ${folder.apps.length} apps`
+                  : `${app!.title} — ${app!.description}`}
+                aria-pressed={picked === id || undefined}
+                aria-describedby={picked === id ? 'mobile-icon-layout-status' : undefined}
+                {...drag.iconProps(id)}
+                onClick={() => {
+                  if (drag.consumeClick(id)) return;
+                  openItem(id);
+                }}
+                onKeyDown={(event) => onKeyDown(id, event)}
+                style={isDragging ? { translate: `${drag.offset.dx}px ${drag.offset.dy}px` } : undefined}
+                className={cn(
+                  'relative flex touch-manipulation flex-col items-center gap-2 rounded-xl p-2 select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                  // No transition while dragging, or the icon lags behind the finger.
+                  isDragging
+                    ? 'pointer-events-none z-10 scale-110'
+                    : 'transition-[scale,background-color] motion-reduce:transition-none',
+                  isLifted && !isDragging && 'scale-110',
+                  !isLifted && 'active:scale-95',
+                  picked === id && 'bg-primary/15',
+                )}
+              >
+                {insert && (
+                  // "It goes here": the dragged app lands in front of this one.
+                  <span aria-hidden className={cn('absolute inset-y-2 w-1 rounded-full bg-white', target.after ? '-right-1' : '-left-1')} />
+                )}
+                {folder
+                  ? <FolderGlyph folder={folder} appsById={appsById} size="mobile" mergeTarget={merging} className={isLifted ? 'shadow-lg' : undefined} />
+                  : <AppGlyph app={app!} size="mobile" mergeTarget={merging} className={isLifted ? 'shadow-lg' : undefined} />}
+                <span className="os-icon-label line-clamp-2 text-center text-[13px] font-semibold leading-tight break-all">{folder?.name ?? app!.title}</span>
+              </button>
+            </HomeIconMenu>
+          );
+        })}
       </div>
+      <HomeDock home={home} onSearch={onSearch} />
+      <FolderView
+        folder={openFolder ? foldersById.get(openFolder.id) : undefined}
+        home={home}
+        size="mobile"
+        renaming={openFolder?.renaming ?? false}
+        onClose={() => setOpenFolder(null)}
+        onOpenApp={(appId) => {
+          setOpenFolder(null);
+          onOpen(appId);
+        }}
+        onDragOutside={(appId, point) => setTarget(point ? dropTargetAt(point, appId) : null)}
+        onDropOutside={dropOutOfFolder}
+      />
       <span id="mobile-icon-layout-status" className="sr-only" aria-live="polite">{announcement}</span>
     </div>
   );
