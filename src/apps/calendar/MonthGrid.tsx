@@ -115,10 +115,10 @@ export function MonthGrid({
   };
 
   return (
-    <div role="grid" aria-label="Month" className="flex h-full min-h-0 flex-col" aria-hidden={isLoading || undefined}>
+    <div role="grid" aria-label="Month" className="@container/month flex h-full min-h-0 flex-col" aria-hidden={isLoading || undefined}>
       <div
         role="row"
-        className="grid grid-cols-7 border-b border-border text-center text-[11px] font-medium text-muted-foreground"
+        className="grid grid-cols-7 border-y border-border bg-muted/50 text-center text-xs font-semibold text-muted-foreground"
       >
         {WEEKDAY_LABELS.map((label) => (
           <div key={label} role="columnheader" className="py-1.5" aria-label={label}>
@@ -126,7 +126,7 @@ export function MonthGrid({
           </div>
         ))}
       </div>
-      <div className="grid flex-1 auto-rows-fr grid-cols-7 divide-x divide-y divide-border">
+      <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 gap-px bg-border">
         {isLoading
           ? Array.from({ length: weeks.length * 7 }).map((_, index) => (
               <div key={index} className="p-1.5">
@@ -134,7 +134,7 @@ export function MonthGrid({
               </div>
             ))
           : weeks.map((week, weekIndex) => (
-              <div key={weekIndex} role="row" className="col-span-7 grid grid-cols-7">
+              <div key={weekIndex} role="row" className="col-span-7 grid min-h-0 grid-cols-7 gap-px">
                 {week.map((date) => {
                   const key = localDateKey(date);
                   const events = eventsByDay.get(key) ?? [];
@@ -159,15 +159,15 @@ export function MonthGrid({
                       onClick={() => onSelectDate(key)}
                       onKeyDown={(event) => handleKeyDown(event, date)}
                       className={cn(
-                        'flex min-h-16 flex-col items-stretch gap-1 p-1.5 text-left transition-colors sm:min-h-24',
+                        'flex min-h-0 min-w-0 flex-col items-stretch gap-1 overflow-hidden p-1 text-left motion-safe:transition-colors',
                         'focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                        isCurrentMonth ? 'bg-background hover:bg-muted/60' : 'bg-muted/30 text-muted-foreground hover:bg-muted/50',
-                        isSelected && 'bg-accent hover:bg-accent',
+                        isCurrentMonth ? 'bg-background hover:bg-muted' : 'bg-muted text-muted-foreground hover:bg-background',
+                        isSelected && 'bg-accent ring-2 ring-inset ring-primary/60 hover:bg-accent',
                       )}
                     >
                       <span
                         className={cn(
-                          'flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-medium',
+                          'flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-medium',
                           isToday && 'bg-primary text-primary-foreground',
                         )}
                       >
@@ -179,17 +179,17 @@ export function MonthGrid({
                           <EventPill key={`${calEvent.kind}:${calEvent.event.pubkey}:${calEvent.id}`} event={calEvent} />
                         ))}
                         {events.length > MAX_VISIBLE_PILLS && (
-                          <span className="hidden truncate text-[10px] font-medium text-muted-foreground sm:block">
+                          <span className="hidden truncate text-[10px] font-medium text-muted-foreground @min-[26rem]/month:block">
                             +{events.length - MAX_VISIBLE_PILLS} more
                           </span>
                         )}
                         {events.length > 0 && (
-                          <span className="mt-auto flex items-center gap-0.5 sm:hidden" aria-hidden>
+                          <span className="flex items-center justify-center gap-0.5 @min-[26rem]/month:hidden" aria-hidden>
                             {events.slice(0, MAX_VISIBLE_PILLS).map((calEvent, i) => (
                               <span
                                 key={i}
                                 className={cn(
-                                  'size-1.5 rounded-full',
+                                  'size-2 rounded-full',
                                   calEvent.allDay ? 'bg-chart-2' : 'bg-primary',
                                 )}
                               />
@@ -212,7 +212,7 @@ function EventPill({ event }: { event: ParsedCalendarEvent }) {
   return (
     <span
       className={cn(
-        'hidden truncate rounded px-1 py-0.5 text-[10px] font-medium leading-tight sm:block',
+        'hidden truncate rounded px-1 py-0.5 text-[10px] font-medium leading-tight @min-[26rem]/month:block',
         event.allDay ? 'bg-chart-2/20 text-foreground' : 'bg-primary/15 text-foreground',
       )}
     >

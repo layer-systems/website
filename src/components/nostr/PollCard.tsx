@@ -71,8 +71,8 @@ export function PollCard({ event, relays, onOpen, now, className }: PollCardProp
       className={cn('group border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-muted/40', className)}
     >
       <AuthorLine pubkey={event.pubkey} createdAt={event.created_at} />
-      <div className="mt-2 sm:pl-11">
-        <h3 id={headingId} className="text-[15px] font-semibold leading-snug">
+      <div className="mt-3 @lg:pl-11">
+        <h3 id={headingId} className="text-lg font-semibold leading-snug tracking-tight">
           <button
             type="button"
             onClick={open}
@@ -81,11 +81,11 @@ export function PollCard({ event, relays, onOpen, now, className }: PollCardProp
             {poll.question}
           </button>
         </h3>
-        <ul className="mt-2 space-y-1" aria-label="Options">
+        <ul className="mt-3 space-y-2" aria-label="Options">
           {poll.options.slice(0, PREVIEW_OPTIONS).map((option) => (
             <li
               key={option.id}
-              className="truncate rounded-md border border-border bg-muted/30 px-3 py-1.5 text-sm"
+              className="rounded-lg bg-accent/70 px-3 py-2 text-sm font-medium wrap-anywhere"
             >
               {option.label}
             </li>
@@ -96,7 +96,7 @@ export function PollCard({ event, relays, onOpen, now, className }: PollCardProp
           <PollTypeLabel poll={poll} />
           <PollStatus poll={poll} now={now} />
           <Button
-            variant="ghost"
+            variant="secondary"
             size="sm"
             className="ml-auto h-7 gap-1.5 px-2 text-xs"
             onClick={open}

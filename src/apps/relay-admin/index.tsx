@@ -67,12 +67,12 @@ export default function RelayAdminApp({ params, setTitle, setParams }: AppProps)
 
   return (
     <AppLayout>
-      <AppToolbar>
-        <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
-        <span className="min-w-0 truncate text-[13px] font-medium">
-          {session ? session.url.replace(/^https?:\/\//, '') : 'Relay Admin'}
-        </span>
-        {session && (
+      {session && (
+        <AppToolbar>
+          <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 truncate text-sm font-medium">
+            {session.url.replace(/^https?:\/\//, '')}
+          </span>
           <Button
             variant="ghost"
             size="sm"
@@ -82,10 +82,10 @@ export default function RelayAdminApp({ params, setTitle, setParams }: AppProps)
             <Unplug className="size-3.5" aria-hidden />
             Disconnect
           </Button>
-        )}
-      </AppToolbar>
+        </AppToolbar>
+      )}
 
-      <AppBody>
+      <AppBody className={!session ? "app-canvas flex flex-col p-4" : undefined}>
         {!session ? (
           <ConnectView
             initialUrl={params.relay}
@@ -120,9 +120,10 @@ function ConnectView({
   onConnect: (input: string) => Promise<void>;
 }) {
   return (
-    <div className="mx-auto flex h-full w-full max-w-md flex-col justify-center gap-4 p-6">
-      <div className="space-y-1 text-center">
-        <h2 className="text-lg font-semibold tracking-tight">Manage a relay</h2>
+    <div className="app-panel m-auto flex w-full max-w-md flex-col gap-5 p-6">
+      <div className="space-y-2 text-center">
+        <ShieldCheck className="mx-auto mb-4 size-14 rounded-2xl bg-accent p-3 text-primary" aria-hidden />
+        <h2 className="text-2xl font-semibold tracking-tight">Manage a relay</h2>
         <p className="text-sm text-muted-foreground">
           Connect to a relay that speaks NIP-86 — the draft, optional relay management API — with
           the key that administers it.
@@ -130,7 +131,7 @@ function ConnectView({
       </div>
 
       <form
-        className="space-y-3"
+        className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
           const value = (new FormData(event.currentTarget).get('relay') ?? '').toString();
@@ -144,7 +145,7 @@ function ConnectView({
             name="relay"
             defaultValue={initialUrl}
             placeholder="wss://relay.example.com"
-            className="font-mono text-xs"
+            className="font-mono text-sm"
             autoFocus
             required
           />

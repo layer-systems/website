@@ -171,9 +171,9 @@ export function SyncStatus({ onPublish }: { onPublish: () => void }) {
 
 function StatusBar({ icon, actions, children }: { icon: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label="Relay list sync status" aria-live="polite" className="flex gap-2 border-b border-border px-3 py-2 text-xs">
+    <section aria-label="Relay list sync status" aria-live="polite" className="m-3 flex flex-wrap gap-3 rounded-xl border border-border bg-sidebar p-3 text-sm">
       <div className="pt-px">{icon}</div>
-      <div className="min-w-0 flex-1 space-y-0.5">{children}</div>
+      <div className="min-w-0 flex-1 basis-48 space-y-1">{children}</div>
       {actions && <div className="flex shrink-0 items-start gap-1">{actions}</div>}
     </section>
   );

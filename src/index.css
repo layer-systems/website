@@ -355,3 +355,82 @@ body.os-dragging .os-window-content {
     animation: os-fade-in 120ms ease-out;
   }
 }
+
+/* Each window takes its accent from the launcher. Keep the desktop, menus
+   and other windows independent when multiple apps are open. */
+.os-app {
+  --primary: color-mix(in srgb, var(--app-color) 68%, #10172a);
+  --primary-foreground: white;
+  --ring: var(--primary);
+  --accent: color-mix(in srgb, var(--app-color) 10%, var(--card));
+  --accent-foreground: var(--primary);
+  --muted: #eff2f6;
+  --muted-foreground: #586275;
+  --border: #dfe4eb;
+  --input: #c5cdd9;
+  --foreground: #172033;
+  --sidebar: color-mix(in srgb, var(--app-color) 3%, var(--card));
+  --canvas: #f5f7fa;
+}
+
+.dark .os-app {
+  --primary: color-mix(in srgb, var(--app-color) 48%, white);
+  --primary-foreground: #101421;
+  --accent: color-mix(in srgb, var(--app-color) 18%, var(--card));
+  --muted: #2a303d;
+  --muted-foreground: #b0b9cc;
+  --border: #363b49;
+  --input: #50576a;
+  --foreground: #f1f4fb;
+  --card: #1c202b;
+  --background: var(--card);
+  --canvas: #131722;
+}
+
+.app-titlebar {
+  background: linear-gradient(110deg, var(--accent), var(--card) 75%);
+  border-color: var(--border);
+}
+
+.os-window[data-focused="false"] .app-titlebar {
+  background: var(--muted);
+}
+
+@layer components {
+  .app-mark {
+    @apply grid size-6 shrink-0 place-items-center rounded-lg text-white shadow-sm;
+    background: linear-gradient(150deg, var(--app-color), color-mix(in srgb, var(--app-color) 70%, #15142c));
+    box-shadow: inset 0 1px 1px #fff4, 0 3px 8px -4px var(--app-color);
+  }
+
+  .app-canvas {
+    background: var(--canvas);
+  }
+
+  .app-panel {
+    @apply rounded-2xl border border-border bg-card shadow-xs;
+  }
+}
+
+.app-toolbar :where([data-slot="button"], [data-slot="select-trigger"], input) {
+  min-height: 2rem;
+}
+
+.app-toolbar :is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current="page"]) {
+  color: var(--primary);
+  font-weight: 650;
+}
+
+.app-empty {
+  background: radial-gradient(ellipse at center, var(--sidebar), transparent 70%);
+}
+
+.app-empty .app-mark {
+  outline: 8px solid var(--accent);
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .app-toolbar :where([data-slot="button"], [data-slot="select-trigger"], input) {
+    min-height: 2.5rem;
+  }
+}

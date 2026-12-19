@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessageSquare, MessageSquareReply, Repeat2 } from 'lucide-react';
+import { MessageSquare, MessageSquareReply, Link2 } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { nip19 } from 'nostr-tools';
 import { AuthorLine } from './AuthorLine';
@@ -68,7 +68,7 @@ export function NoteCard({ event, compact, onReply, replyOpen, highlighted, clas
       aria-label={`Note by ${genUserName(event.pubkey)}`}
       aria-current={highlighted ? 'true' : undefined}
       className={cn(
-        'group border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-muted/40',
+        'group border-b border-border p-4 motion-safe:transition-colors last:border-b-0 hover:bg-muted/40',
         highlighted && 'bg-primary/[0.06] shadow-[inset_2px_0_0_var(--color-primary)] hover:bg-primary/10',
         className,
       )}
@@ -77,11 +77,11 @@ export function NoteCard({ event, compact, onReply, replyOpen, highlighted, clas
     >
       <AuthorLine pubkey={event.pubkey} createdAt={event.created_at} badges={<PowBadge event={event} />} />
 
-      <div className="mt-2 pl-11">
-        <NoteContent content={event.content} />
+      <div className="mt-3 @lg:pl-11">
+        <NoteContent content={event.content} className="text-base leading-relaxed @xl:text-lg" />
 
         {!compact && (
-          <div className="mt-2 flex flex-wrap items-center gap-1">
+          <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-border/70 pt-2">
             {onReply ? (
               <Button
                 variant="ghost"
@@ -91,7 +91,7 @@ export function NoteCard({ event, compact, onReply, replyOpen, highlighted, clas
                 aria-expanded={!!replyOpen}
                 aria-controls="reply-composer"
               >
-                <MessageSquareReply className="size-3.5" aria-hidden />
+                <MessageSquareReply className="size-4" aria-hidden />
                 Reply
               </Button>
             ) : (
@@ -101,8 +101,8 @@ export function NoteCard({ event, compact, onReply, replyOpen, highlighted, clas
                 className="h-7 gap-1.5 px-2 text-xs text-muted-foreground"
                 onClick={() => openApp('notes', { id: event.id })}
               >
-                <MessageSquare className="size-3.5" aria-hidden />
-                Open thread
+                <MessageSquare className="size-4" aria-hidden />
+                <span className="sr-only @xl:not-sr-only">Open thread</span>
               </Button>
             )}
             <Button
@@ -111,8 +111,8 @@ export function NoteCard({ event, compact, onReply, replyOpen, highlighted, clas
               className="h-7 gap-1.5 px-2 text-xs text-muted-foreground"
               onClick={copyLink}
             >
-              <Repeat2 className="size-3.5" aria-hidden />
-              Copy link
+              <Link2 className="size-4" aria-hidden />
+              <span className="sr-only @xl:not-sr-only">Copy link</span>
             </Button>
             <ZapButton target={event} revealed={revealed} />
             <ReactionButton target={event} />

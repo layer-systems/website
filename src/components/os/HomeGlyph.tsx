@@ -1,15 +1,9 @@
+import { appColor } from '@/os/appAppearance';
 import { cn } from '@/lib/utils';
 import type { AppFolder } from '@/lib/appFolders';
 import type { AppDefinition } from '@/os/types';
 
 export type GlyphSize = 'desktop' | 'mobile';
-
-const colors: Record<string, string> = {
-  feed: '#f05a20', profile: '#3477eb', search: '#7c48e7', notes: '#df9412',
-  articles: '#00897e', relays: '#db376e', 'app-store': '#167bcc',
-  settings: '#52617b', about: '#5554d8', images: '#df4375', bookmarks: '#cf5437',
-  lists: '#078980', calendar: '#d93652', podcasts: '#a044c2', media: '#217cc6',
-};
 
 const TILE: Record<GlyphSize, string> = {
   desktop: 'size-15 rounded-[18px]',
@@ -33,7 +27,7 @@ export function AppGlyph({ app, size, mergeTarget, className }: GlyphProps & { a
   return (
     <span
       data-home-glyph
-      style={{ backgroundColor: colors[app.id] ?? '#6745cb' }}
+      style={{ backgroundColor: appColor(app.id) }}
       className={cn(
         'os-app-tile flex shrink-0 items-center justify-center border border-white/30 transition-transform motion-reduce:transition-none',
         TILE[size],
@@ -71,7 +65,7 @@ export function FolderGlyph({
       {preview.map((app) => (
         <span
           key={app.id}
-          style={{ backgroundColor: colors[app.id] ?? '#6745cb' }}
+          style={{ backgroundColor: appColor(app.id) }}
           className={cn(
             'flex items-center justify-center rounded-[4px]',
             size === 'desktop' ? 'size-3.5' : 'size-3',

@@ -123,8 +123,8 @@ function PollList({ onOpen, onCreate }: { onOpen: (poll: Poll) => void; onCreate
           </Button>
           <Button size="sm" className="h-7 gap-1.5 px-2.5 text-xs" onClick={onCreate}>
             <Plus className="size-3.5" aria-hidden />
-            <span className="hidden sm:inline">New poll</span>
-            <span className="sr-only sm:hidden">New poll</span>
+            <span className="hidden @md:inline">New poll</span>
+            <span className="sr-only @md:hidden">New poll</span>
           </Button>
         </div>
       </AppToolbar>
@@ -142,9 +142,9 @@ function PollList({ onOpen, onCreate }: { onOpen: (poll: Poll) => void; onCreate
             }
           />
         ) : polls.length > 0 ? (
-          <div aria-label="Polls" role="feed" aria-busy={query.isFetching}>
+          <div className="app-canvas min-h-full space-y-3 p-3" aria-label="Polls" role="feed" aria-busy={query.isFetching}>
             {polls.map((poll) => (
-              <PollCard key={poll.event.id} event={poll.event} onOpen={onOpen} now={now} />
+              <PollCard className="app-panel" key={poll.event.id} event={poll.event} onOpen={onOpen} now={now} />
             ))}
           </div>
         ) : (

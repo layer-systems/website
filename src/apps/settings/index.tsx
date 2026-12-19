@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Check, Zap } from 'lucide-react';
-import { AppBody, AppLayout, AppToolbar } from '@/components/os/AppChrome';
+import { AppBody, AppLayout } from '@/components/os/AppChrome';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { Separator } from '@/components/ui/separator';
 import { LoginArea } from '@/components/auth/LoginArea';
 import { useAppContext } from '@/hooks/useAppContext';
 import { useAuthor } from '@/hooks/useAuthor';
@@ -35,28 +34,17 @@ export default function SettingsApp({ setTitle }: AppProps) {
 
   return (
     <AppLayout>
-      <AppToolbar>
-        <span className="text-[13px] font-medium">Settings</span>
-      </AppToolbar>
-
-      <AppBody className="px-6 py-5">
-        <div className="mx-auto max-w-xl space-y-8">
+      <AppBody className="app-canvas p-4 @lg:p-6">
+        <div className="mx-auto max-w-2xl space-y-4">
+          <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
           <AccountSection />
-          <Separator />
           <PrivacySection />
-          <Separator />
           <ModerationSection />
-          <Separator />
           <AppearanceSection />
-          <Separator />
           <RelaySection />
-          <Separator />
           <MediaSection />
-          <Separator />
           <WalletSection />
-          <Separator />
           <IconLayoutSection />
-          <Separator />
           <SessionSection />
         </div>
       </AppBody>
@@ -100,9 +88,9 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-3">
+    <section className="app-panel space-y-4 p-4 @lg:p-5">
       <div className="space-y-0.5">
-        <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
+        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
       {children}
@@ -116,7 +104,7 @@ function AccountSection() {
   return (
     <Section title="Account" description="The Nostr identity this session signs with.">
       {user ? (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/60 p-3">
           <p className="min-w-0 truncate font-mono text-xs">{npubOf(user.pubkey)}</p>
           <LoginArea />
         </div>
@@ -253,7 +241,7 @@ function RelaySection() {
       title="Relays"
       description="Read relays supply your feeds; write relays receive what you publish."
     >
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/60 p-3">
         <p className="text-sm text-muted-foreground">
           {relays.length} {relays.length === 1 ? 'relay' : 'relays'} · {read} read · {write} write
         </p>
@@ -342,7 +330,7 @@ function WalletSection() {
           Sign in to connect a wallet.
         </p>
       ) : connection ? (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/60 p-3">
           <div className="flex min-w-0 items-center gap-2">
             <Zap className="size-4 shrink-0 text-amber-500" aria-hidden />
             <div className="min-w-0">

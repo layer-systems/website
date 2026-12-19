@@ -89,19 +89,19 @@ export default function ProfileApp({ params, setTitle }: AppProps) {
 
       <AppBody>
         <div
-          className="h-28 w-full bg-gradient-to-br from-primary/25 via-primary/10 to-transparent bg-cover bg-center"
+          className="h-32 w-full bg-linear-to-br from-primary via-primary/65 to-accent bg-cover bg-center"
           style={banner ? { backgroundImage: `url(${JSON.stringify(banner)})` } : undefined}
           aria-hidden
         />
 
-        <div className="px-4 pb-4">
-          <Avatar className="-mt-9 size-18 border-4 border-background">
+        <div className="px-5 pb-5">
+          <Avatar className="-mt-11 size-22 border-4 border-background shadow-sm">
             {picture && <AvatarImage src={picture} alt="" />}
-            <AvatarFallback className="text-lg">{name.slice(0, 2).toUpperCase()}</AvatarFallback>
+            <AvatarFallback className="bg-accent text-xl font-bold text-primary">{name.slice(0, 2).toUpperCase()}</AvatarFallback>
           </Avatar>
 
           <div className="mt-3 space-y-1">
-            <h1 className="text-xl font-semibold tracking-tight">{name}</h1>
+            <h1 className="text-2xl font-bold tracking-tight">{name}</h1>
             {nip05 && (
               <p className="flex items-center gap-1 text-sm text-muted-foreground" title="Domain confirms this public key">
                 <Check className="size-3.5 text-primary" aria-hidden />
@@ -113,7 +113,7 @@ export default function ProfileApp({ params, setTitle }: AppProps) {
 
           {metadata?.about && (
             <div className="mt-3">
-              <NoteContent content={metadata.about} className="text-sm" />
+              <NoteContent content={metadata.about} className="text-base" />
             </div>
           )}
 
@@ -131,7 +131,7 @@ export default function ProfileApp({ params, setTitle }: AppProps) {
         </div>
 
         <Tabs key={pubkey} defaultValue="notes" className="border-t border-border">
-          <TabsList className="mx-4 mt-2" aria-label="Profile posts">
+          <TabsList className="mx-4 mt-4" aria-label="Profile posts">
             <TabsTrigger value="notes">Notes</TabsTrigger>
             <TabsTrigger value="pictures">Pictures</TabsTrigger>
           </TabsList>

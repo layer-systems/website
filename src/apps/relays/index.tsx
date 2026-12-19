@@ -113,7 +113,7 @@ export default function RelaysApp({ setTitle }: AppProps) {
   return (
     <AppLayout className="@container">
       <AppToolbar>
-        <span className="truncate text-[13px] font-medium">
+        <span className="truncate rounded-full bg-accent px-3 py-1 text-sm font-semibold text-primary">
           {connected} of {relays.length} connected
         </span>
         <Button
@@ -158,7 +158,7 @@ export default function RelaysApp({ setTitle }: AppProps) {
           <EmptyState title="No relays configured" hint="Add a relay above to start receiving events." />
         ) : (
           <Table>
-            <TableHeader>
+            <TableHeader className="bg-muted/60">
               <TableRow>
                 <TableHead>Relay</TableHead>
                 <TableHead>Status</TableHead>
@@ -248,7 +248,7 @@ function RelayRow({
         <button
           type="button"
           onClick={onDetails}
-          className="block max-w-full truncate rounded-sm text-left font-mono text-xs hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="block max-w-full truncate rounded-sm text-left font-mono text-[13px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           title={`Show details for ${label}`}
         >
           {label}
@@ -283,7 +283,7 @@ function RelayRow({
             />
           </TableCell>
           <TableCell>
-            <Button variant="ghost" size="icon" className="size-7" onClick={onRemove}
+            <Button variant="ghost" size="icon" className="size-8" onClick={onRemove}
               disabled={locked}
               aria-label={`Remove ${label}`}
             >
@@ -300,7 +300,7 @@ function RelayRow({
             <Button
               variant="ghost"
               size="icon"
-              className="size-7"
+              className="size-8"
               onClick={onAdd}
               disabled={locked}
               aria-label={`Add ${label} to your relays`}

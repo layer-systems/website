@@ -2,11 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { ChevronLeft, Globe, Loader2, Plus, Sparkles, User as UserIcon } from 'lucide-react';
 import {
-  AppBody,
   AppLayout,
-  AppSectionTitle,
-  AppSidebar,
-  AppSplit,
+  AppPanes,
   AppToolbar,
   EmptyState,
 } from '@/components/os/AppChrome';
@@ -16,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
-import { useIsMobile } from '@/hooks/useIsMobile';
+import { useCompactApp } from '@/hooks/useCompactApp';
 import {
   isValidTagLetter,
   parseSpell,
@@ -35,7 +32,7 @@ type Scope = 'mine' | 'discover';
 
 export default function SpellsApp({ params, setTitle, setParams }: AppProps) {
   const { user } = useCurrentUser();
-  const isMobile = useIsMobile();
+  const compact = useCompactApp();
   const [requestedScope, setRequestedScope] = useState<Scope>('mine');
   const [formOpen, setFormOpen] = useState(false);
 
@@ -98,61 +95,36 @@ export default function SpellsApp({ params, setTitle, setParams }: AppProps) {
     </>
   );
 
-  if (isMobile) {
-    const showingDetail = formOpen || Boolean(selected);
-    return (
-      <AppLayout>
-        <AppToolbar className="gap-1">
-          {showingDetail ? (
-            <button
-              type="button"
-              onClick={() => {
-                setFormOpen(false);
-                select(null);
-              }}
-              className="-ml-1 flex items-center gap-1 rounded px-1 py-0.5 text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <ChevronLeft className="size-4" aria-hidden />
-              Spells
-            </button>
-          ) : (
-            toolbarTabs
-          )}
-          {!showingDetail && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="ml-auto h-7 gap-1.5 px-2 text-xs"
-              onClick={() => setFormOpen(true)}
-            >
-              <Plus className="size-3.5" aria-hidden />
-              New
-            </Button>
-          )}
-        </AppToolbar>
-        <AppBody>{showingDetail ? detailPane : listPane}</AppBody>
-      </AppLayout>
-    );
-  }
+  const showingDetail = formOpen || Boolean(selected);
 
   return (
     <AppLayout>
       <AppToolbar className="gap-1">
-        {toolbarTabs}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="ml-auto h-7 gap-1.5 px-2 text-xs"
-          onClick={() => setFormOpen(true)}
-        >
-          <Plus className="size-3.5" aria-hidden />
-          New spell
-        </Button>
+        {compact && showingDetail ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setFormOpen(false);
+              select(null);
+            }}
+          >
+            <ChevronLeft aria-hidden />
+            Spells
+          </Button>
+        ) : (
+          <>
+            {toolbarTabs}
+            <Button size="sm" className="ml-auto" onClick={() => setFormOpen(true)}>
+              <Plus aria-hidden />
+              New<span className="sr-only @md:not-sr-only"> spell</span>
+            </Button>
+          </>
+        )}
       </AppToolbar>
-      <AppSplit>
-        <AppSidebar className="p-0">{listPane}</AppSidebar>
-        <AppBody>{detailPane}</AppBody>
-      </AppSplit>
+      <AppPanes compact={compact} selected={showingDetail} list={listPane}>
+        {detailPane}
+      </AppPanes>
     </AppLayout>
   );
 }
@@ -177,10 +149,10 @@ function ScopeTab({
       disabled={disabled}
       aria-pressed={active}
       className={cn(
-        'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors',
+        'flex min-h-10 items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] font-medium motion-safe:transition-colors',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         'disabled:cursor-not-allowed disabled:opacity-40',
-        active ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-muted',
+        active ? 'bg-accent text-primary' : 'text-muted-foreground hover:bg-muted',
       )}
     >
       {icon}
@@ -219,16 +191,13 @@ function SpellList({
   }
 
   return (
-    <>
-      <AppSectionTitle>{scope === 'mine' ? 'My Spells' : 'Discover'}</AppSectionTitle>
-      <ul className="pb-2">
-        {query.data.map((event) => (
-          <li key={event.id}>
-            <SpellListItem event={event} active={event.id === selectedId} onSelect={() => onSelect(event)} />
-          </li>
-        ))}
-      </ul>
-    </>
+    <ul className="space-y-1 p-2" aria-label={scope === 'mine' ? 'My Spells' : 'Discover'}>
+      {query.data.map((event) => (
+        <li key={event.id}>
+          <SpellListItem event={event} active={event.id === selectedId} onSelect={() => onSelect(event)} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -248,15 +217,19 @@ function SpellListItem({
     <button
       type="button"
       onClick={onSelect}
+      aria-current={active || undefined}
       className={cn(
-        'w-full px-3 py-2 text-left transition-colors',
+        'w-full rounded-xl px-3 py-3 text-left motion-safe:transition-colors',
         'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-        active ? 'bg-accent text-accent-foreground' : 'hover:bg-muted',
+        active ? 'bg-accent text-accent-foreground ring-1 ring-inset ring-primary/20' : 'hover:bg-muted',
       )}
     >
-      <span className="line-clamp-1 block text-[13px] font-medium leading-snug">{label}</span>
-      <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-        kinds {spell.kinds.join(', ') || '—'} · {relativeTime(event.created_at)}
+      <span className="flex items-center gap-2">
+        <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
+        <span className="truncate text-base font-semibold">{label}</span>
+      </span>
+      <span className="mt-1 block truncate py-1 text-xs text-muted-foreground">
+        <span className="rounded-md bg-accent px-1.5 py-0.5 font-mono text-primary">Kind {spell.kinds.join(', ') || '—'}</span> · {relativeTime(event.created_at)}
       </span>
     </button>
   );
@@ -272,7 +245,7 @@ function SpellDetail({ event }: { event: NostrEvent }) {
     <div className="p-5">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold leading-tight">
+          <h1 className="text-2xl font-semibold leading-tight tracking-tight">
             {spell.name || spell.description || 'Untitled spell'}
           </h1>
           {spell.name && spell.description && (
