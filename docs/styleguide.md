@@ -35,8 +35,7 @@ dot always means one thing.
 
 | Token | Light | Dark | Used for |
 |---|---|---|---|
-| `--os-desktop` | `hsl(40 22% 95%)` | `hsl(265 12% 8%)` | The wallpaper ground |
-| `--os-desktop-dot` | `hsl(30 12% 82%)` | `hsl(265 8% 20%)` | The dot grid |
+| `--os-desktop` | `hsl(40 22% 95%)` | `hsl(265 12% 8%)` | Desktop surface token |
 | `--background` | `hsl(0 0% 100%)` | `hsl(265 10% 12%)` | Window content |
 | `--os-titlebar` | `hsl(40 20% 98%)` | `hsl(265 10% 16%)` | Focused title bar |
 | `--os-titlebar-inactive` | `hsl(40 12% 96%)` | `hsl(265 10% 13%)` | Unfocused title bar |
@@ -63,15 +62,14 @@ Measured contrast (WCAG 2.1, sRGB), so these are facts rather than intentions:
 | `--foreground` on `--background` | 16.6:1 | 14.9:1 |
 | `--muted-foreground` on `--background` | 4.7:1 | 6.4:1 |
 | `--primary-foreground` on `--primary` | 5.1:1 | 5.4:1 |
-| Desktop icon label (`foreground/80`) on `--os-desktop` | 8.2:1 | 10.7:1 |
 
 `--muted-foreground` clears 4.5:1 with little to spare, which is the point: it is as light
 as it can be while still being safe for real secondary text. Darkening the surface it sits
 on, or lightening it further, breaks that — check before you do either.
 
-One caveat: `--muted-foreground` on `--os-desktop` measures **4.3:1**, just under AA.
-Muted text is never placed directly on the wallpaper for that reason; desktop icon labels
-use `text-foreground/80` instead.
+Desktop icon labels use `.os-icon-label` with white text and a dark text shadow.
+Contrast varies across the twilight wallpaper. Check labels over both light and
+dark areas at desktop and mobile sizes whenever the image or label styling changes.
 
 ### Status
 
@@ -107,22 +105,15 @@ The switch is driven by `data-focused="true"` on the window root, so it costs no
 class churn. A **maximized** window drops its rounding and side borders — rounded corners
 would leave slivers of desktop showing.
 
-**Menu bar.** The only surface in the app with a blur: `backdrop-filter: blur(14px)
-saturate(180%)` over a 72% opaque ground. Keeping it to one place makes it feel
-deliberate rather than decorative.
+**Menu bar and dock.** The 48px menu bar uses a translucent ground with
+14px blur. The floating home dock keeps Search apps and New folder within
+thumb reach and reserves space below the scrolling icon grid.
 
-**Wallpaper.** A dot grid drawn with a single `radial-gradient`, 22px spacing, at very low
-contrast. No image, so it re-colours with the theme and costs nothing to load:
+**Wallpaper.** The bundled twilight landscape uses a 68% horizontal focal
+point to keep the sun in view on portrait screens. Dark mode blends it with
+a navy background. The same colored glyphs appear in folder previews.
 
-```css
-.os-desktop-surface {
-  background-color: var(--os-desktop);
-  background-image: radial-gradient(var(--os-desktop-dot) 1px, transparent 1px);
-  background-size: 22px 22px;
-}
-```
-
-**Radius.** `--radius: 0.75rem`. Windows and desktop icon tiles `rounded-xl`, buttons and
+**Radius.** `--radius: 0.75rem`. Windows `rounded-xl`, desktop tiles 18px, buttons and
 inputs `rounded-md`, avatars and dots fully round.
 
 **Scrollbars.** `.os-scroll` gives a 10px translucent thumb on a transparent track. Applied
@@ -144,7 +135,7 @@ to every scrolling region so dense content does not get a heavy platform bar.
 | Section labels | 11px uppercase, `tracking-wide` | 600, `muted-foreground` |
 | Headings in app content | 18–24px, `tracking-tight` | 600 |
 | Article headline | 30px, `leading-tight` | 600 |
-| Desktop icon labels | 11px | 500 |
+| Desktop icon labels | 13px | 600 |
 
 Chrome (menu bar, title bars, toolbars) sits at 13px and stays quiet. Content is larger and
 carries the hierarchy. Numeric columns use `tabular-nums` so they do not jitter as they

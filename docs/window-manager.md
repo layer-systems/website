@@ -29,7 +29,7 @@ interface WindowManagerState {
 ```
 
 Window coordinates are **relative to the desktop surface**, which starts below the menu
-bar. `getViewport()` in `layout.ts` already subtracts `MENUBAR_HEIGHT` (28px), so a
+bar. `getViewport()` in `layout.ts` already subtracts `MENUBAR_HEIGHT` (48px), so a
 window at `y: 0` sits directly under the bar rather than behind it.
 
 ## The reducer
@@ -64,7 +64,7 @@ topmost window that is still visible, not to nothing.
 
 | Export | Purpose |
 |---|---|
-| `MENUBAR_HEIGHT` | 28px. The desktop starts here. |
+| `MENUBAR_HEIGHT` | 48px. The desktop starts here. |
 | `getViewport()` | Desktop size — viewport minus the menu bar |
 | `maximizedRect(vp)` | Full desktop area |
 | `halfRect(side, vp)` | Left or right half, for edge snapping |
@@ -152,9 +152,27 @@ lives in the query string.
 Booting is guarded by a ref so it happens exactly once: a later render must never reopen a
 window the user has closed.
 
+## Home screen and folders
+
+Click or tap to launch an app. Choose **New folder** and select two or more
+apps, or drag an app onto another tile. On a touch screen, hold for 400 ms
+to lift an icon, then drag. A quick swipe scrolls. Release a held icon in
+place to open its menu. Right-click or Shift+F10 opens the same menu.
+
+Open a folder and edit its name, reorder its apps, or drag one outside.
+The last app returns to the home screen when its folder dissolves.
+Use Space and the arrow keys to move icons, Enter to drop and Escape to cancel.
+
+Folder membership, desktop cells and mobile order share one localStorage entry
+(`nostr:icon-layout:v2`). On first use, the launcher imports the previous
+`nostr:icon-layout` record, including folders if present. Older builds keep
+their own copy. Changes made in those builds after migration stay in that
+copy, so a rollback or an older tab cannot overwrite the new folders.
+Tabs using version 2 share changes on the same origin.
+Layout resets preserve folders. Only apps enabled in the App Store appear.
+
 ## Mobile
 
-Under 768px (`useIsMobile`) `OsShell` renders `MobileAppShell` instead of the desktop:
-the same registry and the same window state, presented as a home screen with one
-full-screen app at a time plus an app switcher. There is no dragging, no resizing and no
-geometry to persist.
+Below 768px wide or on a coarse pointer screen up to 500px tall, the shell
+shows one full-screen app at a time with an app switcher. The same windows
+return to desktop mode when the viewport grows.

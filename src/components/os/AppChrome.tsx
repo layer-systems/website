@@ -30,9 +30,9 @@ export function AppToolbar({
   );
 }
 
-export function AppBody({ children, className }: { children: ReactNode; className?: string }) {
+export function AppBody({ children, className, onScroll }: { children: ReactNode; className?: string; onScroll?: React.UIEventHandler<HTMLDivElement> }) {
   return (
-    <div className={cn('os-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden', className)}>
+    <div onScroll={onScroll} className={cn('os-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden', className)}>
       {children}
     </div>
   );

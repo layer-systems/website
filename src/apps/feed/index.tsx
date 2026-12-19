@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNostr } from '@nostrify/react';
 import { useQuery } from '@tanstack/react-query';
 import { FileText, Loader2 } from 'lucide-react';
@@ -34,7 +34,7 @@ function isRenderableNote(event: NostrEvent): boolean {
   );
 }
 
-function useFeed({ authors, queryKey }: FeedScopeState) {
+function useFeed({ authors, queryKey }: FeedScopeState, live: boolean) {
   const { nostr } = useNostr();
 
   return useQuery<NostrEvent[]>({
@@ -46,21 +46,27 @@ function useFeed({ authors, queryKey }: FeedScopeState) {
         ? { kinds: [1], authors, limit: PAGE_SIZE }
         : { kinds: [1], limit: PAGE_SIZE };
 
-      const events = await nostr.query([filter], {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
-      });
+      const request = AbortSignal.any([signal, AbortSignal.timeout(6000)]);
+      const events = await nostr.query([filter], { signal: request });
+      // NPool can resolve with partial results on abort. Keep the last
+      // successful page in the query cache until a refresh completes.
+      request.throwIfAborted();
 
       return events
         .filter(isRenderableNote)
         .sort((a, b) => b.created_at - a.created_at);
     },
     staleTime: 30_000,
+    refetchInterval: live ? 30_000 : false,
+    refetchOnWindowFocus: live,
+    refetchOnReconnect: live ? 'always' : false,
   });
 }
 
-export default function FeedApp({ setTitle }: AppProps) {
+export default function FeedApp({ setTitle, windowId }: AppProps) {
   const { user } = useCurrentUser();
-  const { openApp } = useWindowManager();
+  const { openApp, focusedId } = useWindowManager();
+  const [atTop, setAtTop] = useState(true);
   const feedScope = useFeedScope('feed:scope');
   const { scope, setScope, authors, label } = feedScope;
 
@@ -68,7 +74,7 @@ export default function FeedApp({ setTitle }: AppProps) {
     setTitle(`Feed — ${label}`);
   }, [label, setTitle]);
 
-  const query = useFeed(feedScope);
+  const query = useFeed(feedScope, atTop && focusedId === windowId);
   const mutedPubkeys = useMutedPubkeys();
   const visibleNotes = useMemo(
     () => (query.data ?? []).filter((event) => !mutedPubkeys.includes(event.pubkey)),
@@ -110,7 +116,10 @@ export default function FeedApp({ setTitle }: AppProps) {
         </div>
       </AppToolbar>
 
-      <AppBody>
+      <AppBody onScroll={(event) => setAtTop(event.currentTarget.scrollTop <= 0)}>
+        {query.isPaused && (
+          <p role="status" className="bg-muted px-4 py-2 text-sm">Offline. Feed updates will resume when you reconnect.</p>
+        )}
         {user && <Composer onPublished={() => query.refetch()} />}
 
         {feedScope.followsError ? (
