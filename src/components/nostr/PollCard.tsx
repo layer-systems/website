@@ -85,9 +85,9 @@ export function PollCard({ event, relays, onOpen, now, className }: PollCardProp
           {poll.options.slice(0, PREVIEW_OPTIONS).map((option) => (
             <li
               key={option.id}
-              className="rounded-lg bg-accent/70 px-3 py-2 text-sm font-medium wrap-anywhere"
+              className="rounded-lg bg-accent/70 px-3 py-2 text-sm font-medium"
             >
-              {option.label}
+              <span className="line-clamp-2 wrap-anywhere">{option.label}</span>
             </li>
           ))}
         </ul>

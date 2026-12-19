@@ -22,7 +22,7 @@ import { CalendarFilters } from './CalendarFilters';
 import { DayAgenda } from './DayAgenda';
 import { EventDetail } from './EventDetail';
 import { activeFilterCount, DEFAULT_CALENDAR_FILTERS, type CalendarFilterState } from './filterState';
-import { MonthGrid } from './MonthGrid';
+import { MonthGrid, type MonthGridProps } from './MonthGrid';
 import { monthGridRange } from './monthGridRange';
 import {
   useCalendarEvent,
@@ -77,6 +77,7 @@ export default function CalendarApp({ params, setTitle, setParams }: AppProps) {
   const compact = useCompactApp(880);
   const [filters, setFilters] = useState<CalendarFilterState>(DEFAULT_CALENDAR_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [compactGridDay, setCompactGridDay] = useState<string>();
   const today = useMemo(() => new Date(), []);
 
   const monthAnchor = useMemo(() => parseMonthParam(params.month) ?? startOfMonth(today), [params.month, today]);
@@ -131,7 +132,14 @@ export default function CalendarApp({ params, setTitle, setParams }: AppProps) {
   const goToToday = () =>
     setParams({ ...withoutKeys(params, ['pubkey', 'kind', 'identifier', 'relays']), month: monthParamValue(today), day: localDateKey(today) });
 
-  const selectDate = (key: string) => setParams({ ...params, day: key });
+  const selectDate: MonthGridProps['onSelectDate'] = (key, options) => {
+    if (compact) {
+      // Keep the roving tab stop local. Setting day replaces the grid with the agenda.
+      setCompactGridDay(key);
+      if (options?.focus) return;
+    }
+    setParams({ ...params, day: key });
+  };
   const openEvent = (event: ParsedCalendarEvent) =>
     setParams({ ...params, pubkey: event.event.pubkey, kind: String(event.kind), identifier: event.id });
   const closeEvent = () => setParams(withoutKeys(params, ['pubkey', 'kind', 'identifier', 'relays']));
@@ -174,7 +182,7 @@ export default function CalendarApp({ params, setTitle, setParams }: AppProps) {
       <MonthGrid
         monthAnchor={monthAnchor}
         today={today}
-        selectedDate={selectedDateKey}
+        selectedDate={compact ? compactGridDay : selectedDateKey}
         eventsByDay={eventsByDay}
         isLoading={eventsQuery.isLoading}
         onSelectDate={selectDate}

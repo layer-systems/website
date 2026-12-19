@@ -78,7 +78,7 @@ export function Composer({ kind = 1, replyTags, placeholder = 'What’s happenin
           }}
           placeholder={placeholder}
           rows={2}
-          className="min-h-16 resize-none border-0 bg-transparent p-0 text-base shadow-none focus-visible:ring-0 md:text-base dark:bg-transparent"
+          className="min-h-16 resize-none border-0 bg-transparent p-0 text-lg shadow-none focus-visible:ring-0 md:text-lg dark:bg-transparent"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">

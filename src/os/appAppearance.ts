@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import type { AppDefinition } from './types';
 
 const colors: Record<string, string> = {
-  feed: '#f05a20', profile: '#3477eb', search: '#7c48e7', notes: '#df9412',
+  feed: '#f05a20', profile: '#3477eb', search: '#7c48e7', notes: '#cb830f',
   articles: '#00897e', relays: '#db376e', 'app-store': '#167bcc',
   settings: '#52617b', about: '#5554d8', images: '#df4375', bookmarks: '#cf5437',
   lists: '#078980', calendar: '#d93652', podcasts: '#a044c2', media: '#217cc6',
