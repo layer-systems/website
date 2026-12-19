@@ -4,11 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ExternalLink } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import {
-  AppBody,
   AppLayout,
   AppSectionTitle,
-  AppSidebar,
-  AppSplit,
+  AppPanes,
   AppToolbar,
   EmptyState,
 } from '@/components/os/AppChrome';
@@ -18,7 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthor } from '@/hooks/useAuthor';
-import { useIsMobile } from '@/hooks/useIsMobile';
+import { useCompactApp } from '@/hooks/useCompactApp';
 import { displayName, relativeTime, sanitizeUrl, tagValue, tagValues } from '@/lib/nostrUtils';
 import { cn } from '@/lib/utils';
 import type { AppParams, AppProps } from '@/os/types';
@@ -93,7 +91,7 @@ function useLiveEvent(pubkey: string | undefined, identifier: string | undefined
 }
 
 export default function LiveApp({ params, setTitle, setParams }: AppProps) {
-  const isMobile = useIsMobile();
+  const compact = useCompactApp();
 
   const selected = params.pubkey && params.identifier ? { pubkey: params.pubkey, identifier: params.identifier } : null;
 
@@ -129,37 +127,19 @@ export default function LiveApp({ params, setTitle, setParams }: AppProps) {
     <EmptyState title="Stream not found" hint="None of your relays returned this stream." />
   );
 
-  if (isMobile) {
-    return (
-      <AppLayout>
-        <AppToolbar>
-          {selected ? (
-            <button
-              type="button"
-              onClick={() => select(null)}
-              className="-ml-1 flex items-center gap-1 rounded px-1 py-0.5 text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <ChevronLeft className="size-4" aria-hidden />
-              All streams
-            </button>
-          ) : (
-            <span className="text-[13px] font-medium">Live</span>
-          )}
-        </AppToolbar>
-        <AppBody>{selected ? detailPane : listPane}</AppBody>
-      </AppLayout>
-    );
-  }
-
   return (
     <AppLayout>
-      <AppToolbar>
-        <span className="truncate text-[13px] font-medium">{title ?? 'Live'}</span>
-      </AppToolbar>
-      <AppSplit>
-        <AppSidebar className="p-0">{listPane}</AppSidebar>
-        <AppBody>{detailPane}</AppBody>
-      </AppSplit>
+      {compact && selected && (
+        <AppToolbar>
+          <Button variant="ghost" size="sm" onClick={() => select(null)}>
+            <ChevronLeft aria-hidden />
+            All streams
+          </Button>
+        </AppToolbar>
+      )}
+      <AppPanes compact={compact} selected={Boolean(selected)} list={listPane}>
+        {detailPane}
+      </AppPanes>
     </AppLayout>
   );
 }
@@ -209,7 +189,7 @@ function StreamList({
   return (
     <>
       <AppSectionTitle>Streams</AppSectionTitle>
-      <ul className="pb-2">
+      <ul className="space-y-1 px-2 pb-2">
         {query.data.map((event) => {
           const identifier = tagValue(event, 'd')!;
           const active = selected?.pubkey === event.pubkey && selected?.identifier === identifier;
@@ -236,22 +216,25 @@ function StreamListItem({
   const host = useAuthor(hostPubkey(event));
   const title = tagValue(event, 'title') ?? 'Untitled stream';
   const status = statusOf(event);
+  const preview = sanitizeUrl(tagValue(event, 'image'));
 
   return (
     <button
       type="button"
       onClick={onSelect}
+      aria-current={active || undefined}
       className={cn(
-        'w-full px-3 py-2 text-left transition-colors',
+        'w-full rounded-xl px-3 py-3 text-left motion-safe:transition-colors',
         'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-        active ? 'bg-accent text-accent-foreground' : 'hover:bg-muted',
+        active ? 'bg-accent text-accent-foreground ring-1 ring-inset ring-primary/20' : 'hover:bg-muted',
       )}
     >
+      {preview && <img src={preview} alt="" loading="lazy" className="mb-2 aspect-video w-full rounded-lg object-cover" />}
       <div className="flex items-center gap-1.5">
-        <span className="line-clamp-1 flex-1 text-[13px] font-medium leading-snug">{title}</span>
+        <span className="line-clamp-2 flex-1 text-base font-semibold leading-snug">{title}</span>
         <StatusBadge status={status} />
       </div>
-      <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+      <span className="mt-1 block truncate text-xs text-muted-foreground">
         {displayName(hostPubkey(event) ?? event.pubkey, host.data?.metadata)} · {relativeTime(event.created_at)}
       </span>
     </button>
@@ -271,9 +254,9 @@ function StreamDetail({ event }: { event: NostrEvent }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 space-y-3 border-b border-border p-5">
+      <div className="os-scroll max-h-[60%] shrink-0 space-y-3 overflow-y-auto border-b border-border p-5">
         {image && <img src={image} alt="" className="aspect-video w-full rounded-lg border border-border object-cover" />}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={status} />
           {topics.map((topic) => (
             <Badge key={topic} variant="outline" className="text-[11px]">
@@ -281,7 +264,7 @@ function StreamDetail({ event }: { event: NostrEvent }) {
             </Badge>
           ))}
         </div>
-        <h1 className="text-xl font-semibold leading-tight tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-bold leading-tight tracking-tight">{title}</h1>
         {summary && <p className="text-sm text-muted-foreground">{summary}</p>}
         <AuthorLine pubkey={hostPubkey(event) ?? event.pubkey} size="sm" />
         {watchUrl ? (

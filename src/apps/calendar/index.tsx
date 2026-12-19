@@ -22,7 +22,7 @@ import { CalendarFilters } from './CalendarFilters';
 import { DayAgenda } from './DayAgenda';
 import { EventDetail } from './EventDetail';
 import { activeFilterCount, DEFAULT_CALENDAR_FILTERS, type CalendarFilterState } from './filterState';
-import { MonthGrid } from './MonthGrid';
+import { MonthGrid, type MonthGridProps } from './MonthGrid';
 import { monthGridRange } from './monthGridRange';
 import {
   useCalendarEvent,
@@ -30,7 +30,7 @@ import {
   useEventsByDay,
   useSearchedCalendarEvents,
 } from '@/hooks/useCalendarEvents';
-import { useIsMobile } from '@/hooks/useIsMobile';
+import { useCompactApp } from '@/hooks/useCompactApp';
 import { localDateKey, type ParsedCalendarEvent } from '@/lib/calendarEvents';
 import { decodeRelayHints } from '@/lib/nostrUtils';
 import type { AppParams, AppProps } from '@/os/types';
@@ -74,9 +74,10 @@ function withoutKeys(params: AppParams, keys: string[]): AppParams {
 }
 
 export default function CalendarApp({ params, setTitle, setParams }: AppProps) {
-  const isMobile = useIsMobile();
+  const compact = useCompactApp(880);
   const [filters, setFilters] = useState<CalendarFilterState>(DEFAULT_CALENDAR_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [compactGridDay, setCompactGridDay] = useState<string>();
   const today = useMemo(() => new Date(), []);
 
   const monthAnchor = useMemo(() => parseMonthParam(params.month) ?? startOfMonth(today), [params.month, today]);
@@ -131,7 +132,14 @@ export default function CalendarApp({ params, setTitle, setParams }: AppProps) {
   const goToToday = () =>
     setParams({ ...withoutKeys(params, ['pubkey', 'kind', 'identifier', 'relays']), month: monthParamValue(today), day: localDateKey(today) });
 
-  const selectDate = (key: string) => setParams({ ...params, day: key });
+  const selectDate: MonthGridProps['onSelectDate'] = (key, options) => {
+    if (compact) {
+      // Keep the roving tab stop local. Setting day replaces the grid with the agenda.
+      setCompactGridDay(key);
+      if (options?.focus) return;
+    }
+    setParams({ ...params, day: key });
+  };
   const openEvent = (event: ParsedCalendarEvent) =>
     setParams({ ...params, pubkey: event.event.pubkey, kind: String(event.kind), identifier: event.id });
   const closeEvent = () => setParams(withoutKeys(params, ['pubkey', 'kind', 'identifier', 'relays']));
@@ -152,7 +160,7 @@ export default function CalendarApp({ params, setTitle, setParams }: AppProps) {
       <Button variant="ghost" size="icon" className="size-7" onClick={() => shiftMonth(-1)} aria-label="Previous month">
         <ChevronLeft className="size-4" />
       </Button>
-      <span className="min-w-28 text-center text-[13px] font-medium">{monthLabel}</span>
+      <span className="min-w-28 text-center text-sm font-semibold tracking-tight">{monthLabel}</span>
       <Button variant="ghost" size="icon" className="size-7" onClick={() => shiftMonth(1)} aria-label="Next month">
         <ChevronRight className="size-4" />
       </Button>
@@ -174,7 +182,7 @@ export default function CalendarApp({ params, setTitle, setParams }: AppProps) {
       <MonthGrid
         monthAnchor={monthAnchor}
         today={today}
-        selectedDate={selectedDateKey}
+        selectedDate={compact ? compactGridDay : selectedDateKey}
         eventsByDay={eventsByDay}
         isLoading={eventsQuery.isLoading}
         onSelectDate={selectDate}
@@ -201,7 +209,7 @@ export default function CalendarApp({ params, setTitle, setParams }: AppProps) {
     <DayAgenda date={selectedDate} events={selectedDayEvents} isLoading={eventsQuery.isLoading} onOpenEvent={openEvent} />
   );
 
-  if (isMobile) {
+  if (compact) {
     const level = params.pubkey ? 'detail' : selectedDateKey ? 'agenda' : 'grid';
     return (
       <AppLayout>
@@ -261,11 +269,11 @@ export default function CalendarApp({ params, setTitle, setParams }: AppProps) {
         </span>
       </AppToolbar>
       <AppSplit>
-        <AppSidebar className="p-0">
+        <AppSidebar className="w-48 p-0">
           <CalendarFilters filters={filters} onChange={setFilters} authorError={authorError} resolvedAuthor={resolvedAuthor} />
         </AppSidebar>
-        <div className="min-h-0 flex-1">{grid}</div>
-        <aside className="os-scroll w-72 shrink-0 overflow-y-auto border-l border-border">
+        <div className="min-h-0 min-w-0 flex-1">{grid}</div>
+        <aside className="os-scroll w-64 shrink-0 overflow-y-auto border-l border-border">
           {params.pubkey && (
             <button
               type="button"

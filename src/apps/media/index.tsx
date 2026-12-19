@@ -39,7 +39,7 @@ export default function MediaApp({ params, setParams, setTitle }: AppProps) {
   return (
     <AppLayout>
       <AppToolbar>
-        <div className="flex min-w-0 flex-1 items-center gap-1 rounded-lg bg-muted p-1 sm:max-w-sm" role="tablist" aria-label="Media sections">
+        <div className="flex min-w-0 flex-1 items-center gap-1 rounded-xl bg-muted p-1 @lg:max-w-md" role="tablist" aria-label="Media sections">
           {TABS.map(({ value, label, icon: Icon }) => (
             <Button
               key={value}
@@ -49,7 +49,7 @@ export default function MediaApp({ params, setParams, setTitle }: AppProps) {
               role="tab"
               aria-selected={tab === value}
               onClick={() => setTab(value)}
-              className={cn('h-7 flex-1 gap-1.5 px-2 text-xs', tab === value && 'bg-background shadow-sm')}
+              className={cn('h-8 flex-1 gap-1.5 px-2 text-xs @lg:text-sm', tab === value && 'bg-background shadow-sm')}
             >
               <Icon className="size-3.5" aria-hidden />
               {label}

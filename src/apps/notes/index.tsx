@@ -226,12 +226,12 @@ export default function NotesApp({ params, setTitle, setParams }: AppProps) {
   return (
     <AppLayout>
       <AppToolbar>
-        <span className="truncate text-[13px] font-medium">Thread</span>
+        <span className="truncate text-base font-semibold">Thread</span>
         <div className="ml-auto flex items-center gap-2">
           {thread.isFetching && (
             <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-hidden />
           )}
-          <span className="text-xs text-muted-foreground">
+          <span className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-primary">
             {replyCount} {replyCount === 1 ? 'reply' : 'replies'}
           </span>
         </div>

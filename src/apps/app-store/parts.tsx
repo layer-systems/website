@@ -2,7 +2,8 @@ import { useRef, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { AppDefinition } from '@/os/types';
-import { categoryLabel, tileGradient } from './catalog';
+import { appStyle } from '@/os/appAppearance';
+import { categoryLabel } from './catalog';
 
 const ICON_SIZES = {
   sm: { tile: 'size-12', glyph: 'size-6' },
@@ -22,9 +23,9 @@ export function AppIcon({
   const { tile, glyph } = ICON_SIZES[size];
   return (
     <span
+      style={appStyle(app.id)}
       className={cn(
-        'relative isolate flex shrink-0 items-center justify-center overflow-hidden rounded-[24%] bg-linear-to-br text-white shadow-sm ring-1 ring-black/5',
-        tileGradient(app),
+        'app-mark relative isolate flex shrink-0 items-center justify-center overflow-hidden rounded-[24%] text-white shadow-sm ring-1 ring-black/5',
         tile,
         className,
       )}
@@ -218,12 +219,10 @@ export function FeatureCard({
           type="button"
           onClick={onSelect}
           aria-label={`About ${app.title}`}
-          className={cn(
-            'relative isolate flex h-36 items-center overflow-hidden bg-linear-to-br px-5 text-left focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white',
-            tileGradient(app),
-          )}
+          style={appStyle(app.id)}
+          className="relative isolate flex h-32 items-center overflow-hidden bg-linear-to-br from-(--app-color) to-slate-950 px-5 text-left focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
         >
-          <span className="absolute -right-6 -bottom-10 -z-10 text-white/15" aria-hidden>
+          <span className="absolute -right-6 -bottom-10 -z-10 text-white/25" aria-hidden>
             <app.icon className="size-44 -rotate-12" strokeWidth={1.5} />
           </span>
           <span className="absolute -top-16 -left-10 -z-10 size-48 rounded-full bg-white/15 blur-2xl" aria-hidden />

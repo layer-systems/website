@@ -125,16 +125,16 @@ export default function SearchApp({ setTitle }: AppProps) {
 
   return (
     <AppLayout>
-      <AppToolbar className="h-auto min-h-11 py-1.5">
+      <AppToolbar className="py-3">
         <form className="flex w-full gap-2" onSubmit={submit}>
           <Input
             aria-label="Search Nostr"
             value={term}
             onChange={(event) => setTerm(event.target.value)}
-            placeholder="Search notes, people, #hashtags, npub, or name@domain"
-            className="h-8 min-w-0"
+            placeholder="Notes, people or #hashtags"
+            className="h-10 min-w-0 rounded-xl bg-muted/50 md:text-base"
           />
-          <Button type="submit" size="sm" className="h-8 gap-1.5" disabled={!term.trim()}>
+          <Button type="submit" size="sm" className="h-10 gap-1.5" disabled={!term.trim()}>
             <Search className="size-3.5" aria-hidden />
             Search
           </Button>
@@ -142,7 +142,28 @@ export default function SearchApp({ setTitle }: AppProps) {
       </AppToolbar>
       <AppBody>
         {submitted.type === 'empty' ? (
-          <EmptyState title="Search the Nostr network" hint="Try a phrase, #hashtag, npub, NIP-05 address, or a profile name." />
+          <EmptyState
+            title="Search the Nostr network"
+            hint="Find notes and people by phrase, hashtag, npub or NIP-05 address."
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                {['nostr', 'photography', 'music'].map((topic) => (
+                  <Button
+                    key={topic}
+                    variant="outline"
+                    className="rounded-full text-primary"
+                    onClick={() => {
+                      const hashtag = '#' + topic;
+                      setTerm(hashtag);
+                      setSubmitted(parseSearchInput(hashtag));
+                    }}
+                  >
+                    #{topic}
+                  </Button>
+                ))}
+              </div>
+            }
+          />
         ) : results.isLoading ? (
           <SearchSkeleton />
         ) : results.isError ? (

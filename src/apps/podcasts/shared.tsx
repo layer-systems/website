@@ -34,7 +34,7 @@ export function Artwork({
           className={cn('size-full object-cover', blurred && 'scale-110 blur-xl')}
         />
       ) : (
-        <div className="grid size-full place-items-center text-muted-foreground" aria-hidden>
+        <div className="grid size-full place-items-center bg-linear-to-br from-accent to-primary/20 text-primary" aria-hidden>
           <Mic className="size-1/3 min-h-4 min-w-4" />
         </div>
       )}
@@ -110,17 +110,17 @@ export function EpisodeRow({
 }) {
   const sensitive = episode.contentWarning !== undefined || show?.contentWarning !== undefined;
   return (
-    <li className="group flex items-center gap-3 border-b border-border px-3 py-2.5">
+    <li className="group flex items-center gap-3 border-b border-border p-4 motion-safe:transition-colors hover:bg-muted/50">
       <PlayButton episode={episode} show={show} />
       <button
         type="button"
         onClick={onOpen}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <Artwork src={episode.image ?? show?.image} className="size-12" blurred={sensitive} />
+        <Artwork src={episode.image ?? show?.image} className="size-14 rounded-xl @lg:size-16" blurred={sensitive} />
         <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 text-sm font-medium leading-snug">{episode.title}</span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <span className="line-clamp-2 text-base font-semibold leading-snug tracking-tight">{episode.title}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             <span className="truncate">{show?.title ?? 'Unknown show'}</span>
             <time dateTime={new Date(episode.createdAt * 1000).toISOString()} title={absoluteTime(episode.createdAt)}>
               {relativeTime(episode.createdAt)}
@@ -139,7 +139,7 @@ export function EpisodeRow({
 
 export function ShowRow({ show, onOpen, trailing }: { show: PodcastShow; onOpen: () => void; trailing?: ReactNode }) {
   return (
-    <li className="flex items-center gap-3 border-b border-border px-3 py-2.5">
+    <li className="flex items-center gap-3 border-b border-border p-4 motion-safe:transition-colors hover:bg-muted/50">
       <button
         type="button"
         onClick={onOpen}
@@ -162,7 +162,7 @@ export function ListSkeleton({ rows = 6 }: { rows?: number }) {
   return (
     <ul aria-hidden>
       {Array.from({ length: rows }).map((_, index) => (
-        <li key={index} className="flex items-center gap-3 border-b border-border px-3 py-2.5">
+        <li key={index} className="flex items-center gap-3 border-b border-border p-4 motion-safe:transition-colors hover:bg-muted/50">
           <Skeleton className="size-9 rounded-full" />
           <Skeleton className="size-12 rounded-lg" />
           <div className="flex-1 space-y-1.5">

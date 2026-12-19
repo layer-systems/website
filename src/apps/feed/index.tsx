@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNostr } from '@nostrify/react';
 import { useQuery } from '@tanstack/react-query';
-import { FileText, Loader2 } from 'lucide-react';
+import { FileText, Loader2, RotateCw } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { AppBody, AppLayout, AppToolbar, EmptyState } from '@/components/os/AppChrome';
 import { FeedScopeSelect } from '@/components/nostr/FeedScopeSelect';
@@ -93,9 +93,8 @@ export default function FeedApp({ setTitle, windowId }: AppProps) {
         <div className="ml-auto flex items-center gap-2">
           {query.isFetching && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-hidden />}
           <Button
-            variant="ghost"
             size="sm"
-            className="h-7 gap-1.5 px-2 text-xs"
+            className="gap-1.5"
             onClick={() => openApp('notes')}
           >
             <FileText className="size-3.5" aria-hidden />
@@ -104,19 +103,21 @@ export default function FeedApp({ setTitle, windowId }: AppProps) {
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 px-2 text-xs"
+            className="size-9"
+            aria-label="Refresh"
+            title="Refresh"
             onClick={() => {
               if (scope === 'following') void feedScope.refetchFollows();
               void query.refetch();
             }}
             disabled={query.isFetching || (scope === 'following' && feedScope.followsFetching)}
           >
-            Refresh
+            <RotateCw aria-hidden />
           </Button>
         </div>
       </AppToolbar>
 
-      <AppBody onScroll={(event) => setAtTop(event.currentTarget.scrollTop <= 0)}>
+      <AppBody className="app-canvas space-y-3 p-3 @lg:p-4" onScroll={(event) => setAtTop(event.currentTarget.scrollTop <= 0)}>
         {query.isPaused && (
           <p role="status" className="bg-muted px-4 py-2 text-sm">Offline. Feed updates will resume when you reconnect.</p>
         )}
@@ -146,7 +147,7 @@ export default function FeedApp({ setTitle, windowId }: AppProps) {
             hint="Every note on this page is from an account you muted or blocked."
           />
         ) : visibleNotes.length > 0 ? (
-          visibleNotes.map((event) => <NoteCard key={event.id} event={event} />)
+          visibleNotes.map((event) => <NoteCard key={event.id} event={event} className="app-panel" />)
         ) : (
           <EmptyState
             title="Nothing came back"

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNostr } from '@nostrify/react';
 import { useQuery } from '@tanstack/react-query';
-import { Bike, Clock3, Flame, HeartPulse, Loader2, MapPinned, Mountain, Plus, RotateCw, Users } from 'lucide-react';
+import { Activity as ActivityIcon, Bike, Clock3, Flame, Footprints, HeartPulse, Loader2, MapPinned, Mountain, Plus, RotateCw, Users } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { AuthorLine } from '@/components/nostr/AuthorLine';
 import { LoginRequired } from '@/components/nostr/LoginRequired';
@@ -69,9 +69,9 @@ export default function WorkoutsApp({ setTitle }: AppProps) {
         <ScopeButton active={effectiveScope === 'public'} onClick={() => setScope('public')}>Public</ScopeButton>
         <ScopeButton active={effectiveScope === 'following'} onClick={() => setScope('following')} disabled={!user} title={!user ? 'Sign in to see accounts you follow' : undefined}><Users className="size-3.5" aria-hidden /> Following</ScopeButton>
       </div>
-      <Button size="sm" className="h-8 shrink-0 gap-1.5" onClick={() => setComposerOpen(true)} aria-label="Record a workout"><Plus className="size-4" aria-hidden /> <span className="hidden sm:inline">Record</span></Button>
+      <Button size="sm" className="h-8 shrink-0 gap-1.5" onClick={() => setComposerOpen(true)} aria-label="Record a workout"><Plus className="size-4" aria-hidden /> <span className="hidden @md:inline">Record</span></Button>
     </AppToolbar>
-    <AppBody>
+    <AppBody className="app-canvas">
       <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background/95 px-3 py-2 backdrop-blur">
         <Input value={topic} onChange={(event) => setTopic(event.target.value.replace(/^#/, ''))} aria-label="Filter workouts by topic" placeholder="Filter #topic" className="h-8 max-w-52 text-sm" />
         {workouts.isFetching && <Loader2 className="ml-auto size-4 animate-spin text-muted-foreground" aria-label="Loading workouts" />}
@@ -98,6 +98,10 @@ function WorkoutCard({ event }: { event: NostrEvent }) {
   const workout = parseWorkout(event);
   if (!workout) return null;
   const date = workout.startedAt !== undefined ? new Date(workout.startedAt * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : undefined;
+  const Icon = workout.activity === 'cycling' ? Bike
+    : workout.activity === 'hiking' ? Mountain
+    : ['walking', 'running'].includes(workout.activity) ? Footprints
+    : ActivityIcon;
   const metrics = [
     workout.duration !== undefined && { icon: Clock3, text: formatDuration(workout.duration) },
     workout.distance && { icon: MapPinned, text: `${workout.distance.value} ${workout.distance.unit}` },
@@ -105,14 +109,14 @@ function WorkoutCard({ event }: { event: NostrEvent }) {
     workout.calories !== undefined && { icon: Flame, text: `${workout.calories} kcal` },
     workout.averageHeartRate !== undefined && { icon: HeartPulse, text: `${workout.averageHeartRate} bpm avg` },
   ].filter(Boolean) as { icon: typeof Clock3; text: string }[];
-  return <article className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-    <div className="flex gap-3 border-b border-border/70 bg-gradient-to-r from-emerald-500/10 via-transparent to-transparent p-4">
-      <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"><Bike className="size-5" aria-hidden /></div>
+  return <article className="app-panel overflow-hidden">
+    <div className="flex gap-3 border-b border-border/70 bg-linear-to-r from-accent to-card p-4">
+      <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"><Icon className="size-5" aria-hidden /></div>
       <div className="min-w-0 flex-1"><AuthorLine pubkey={event.pubkey} createdAt={event.created_at} size="sm" /><p className="mt-2 text-lg font-semibold capitalize tracking-tight">{workout.activity}</p>{date && <p className="text-xs text-muted-foreground">{date}</p>}</div>
     </div>
     <div className="p-4">
-      {event.content.trim() && <p className="mb-3 whitespace-pre-wrap text-sm leading-6">{event.content}</p>}
-      {metrics.length > 0 && <div className="flex flex-wrap gap-2">{metrics.map(({ icon: Icon, text }) => <span key={text} className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-medium"><Icon className="size-3.5 text-muted-foreground" aria-hidden />{text}</span>)}</div>}
+      {event.content.trim() && <p className="mb-4 whitespace-pre-wrap text-base leading-6">{event.content}</p>}
+      {metrics.length > 0 && <div className="grid grid-cols-2 gap-2 @lg:grid-cols-4">{metrics.map(({ icon: Icon, text }) => <span key={text} className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/70 p-3 text-sm font-semibold tabular-nums"><Icon className="size-4 text-primary" aria-hidden />{text}</span>)}</div>}
       {(workout.maximumHeartRate !== undefined || workout.cadence !== undefined || workout.source || workout.topics.length > 0) && <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {workout.maximumHeartRate !== undefined && <span>Max {workout.maximumHeartRate} bpm</span>}{workout.cadence !== undefined && <span>{workout.cadence} rpm</span>}{workout.source && <span>via {workout.source}</span>}{workout.topics.map((topic) => <span key={topic}>#{topic}</span>)}
       </div>}

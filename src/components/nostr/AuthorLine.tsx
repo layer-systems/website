@@ -33,7 +33,7 @@ export function AuthorLine({ pubkey, createdAt, badges, size = 'md', className }
       >
         <Avatar className={size === 'sm' ? 'size-7' : 'size-9'}>
           {picture && <AvatarImage src={picture} alt="" />}
-          <AvatarFallback className="text-xs">
+          <AvatarFallback className="bg-accent text-xs font-semibold text-primary">
             {name.slice(0, 2).toUpperCase()}
           </AvatarFallback>
         </Avatar>
@@ -43,7 +43,7 @@ export function AuthorLine({ pubkey, createdAt, badges, size = 'md', className }
         <button
           type="button"
           onClick={() => openApp('profile', { pubkey })}
-          className="truncate text-sm font-semibold hover:underline"
+          className="truncate text-sm font-semibold tracking-tight hover:underline @lg:text-base"
         >
           {name}
         </button>

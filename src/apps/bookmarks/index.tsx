@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useNostr } from '@nostrify/react';
 import { useQuery } from '@tanstack/react-query';
 import type { NostrEvent } from '@nostrify/nostrify';
-import { AppBody, AppLayout, AppSectionTitle, AppToolbar, EmptyState } from '@/components/os/AppChrome';
+import { AppBody, AppLayout, AppSectionTitle, EmptyState } from '@/components/os/AppChrome';
 import { LoginRequired } from '@/components/nostr/LoginRequired';
 import { NoteCard } from '@/components/nostr/NoteCard';
 import { Button } from '@/components/ui/button';
@@ -55,11 +55,7 @@ export default function BookmarksApp({ setTitle }: AppProps) {
 
   return (
     <AppLayout>
-      <AppToolbar>
-        <span className="text-[13px] font-medium">Bookmarks</span>
-      </AppToolbar>
-
-      <AppBody>
+      <AppBody className="app-canvas space-y-3 px-3 pb-4">
         {isLoading ? (
           <div className="space-y-3 p-4">
             {Array.from({ length: 4 }).map((_, index) => (
@@ -94,7 +90,7 @@ export default function BookmarksApp({ setTitle }: AppProps) {
               <>
                 <AppSectionTitle>Notes</AppSectionTitle>
                 {notes.data.map((event) => (
-                  <NoteCard key={event.id} event={event} />
+                  <NoteCard className="app-panel" key={event.id} event={event} />
                 ))}
               </>
             )}
@@ -131,7 +127,7 @@ function ArticleRow({ event, onOpen }: { event: NostrEvent; onOpen: () => void }
     <button
       type="button"
       onClick={onOpen}
-      className="w-full border-b border-border px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-muted/40"
+      className="app-panel w-full p-4 text-left motion-safe:transition-colors hover:border-primary/40"
     >
       <span className="block truncate text-[14px] font-medium">{title}</span>
       <span className="mt-0.5 block truncate text-xs text-muted-foreground">

@@ -78,7 +78,7 @@ export function AddRelayForm({
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="border-b border-border">
-      <CollapsibleTrigger className="group flex w-full items-center gap-1.5 px-3 py-2 text-left text-xs font-medium hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+      <CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-semibold hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
         <ChevronRight
           className="size-3.5 text-muted-foreground transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none"
           aria-hidden
@@ -99,7 +99,7 @@ export function AddRelayForm({
                 if (feedback) setFeedback(undefined);
               }}
               placeholder="wss://relay.example.com"
-              className="h-8 min-w-0 font-mono text-xs"
+              className="h-9 min-w-0 font-mono text-sm"
               autoComplete="off"
               autoCapitalize="none"
               spellCheck={false}
@@ -109,7 +109,7 @@ export function AddRelayForm({
               disabled={testing || disabled}
               autoFocus
             />
-            <Button type="submit" size="sm" className="h-8 shrink-0 gap-1.5" disabled={testing || disabled || !draft.trim()}>
+            <Button type="submit" size="sm" className="h-9 shrink-0 gap-1.5" disabled={testing || disabled || !draft.trim()}>
               {testing ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus className="size-4" aria-hidden />}
               {testing ? 'Testing…' : 'Add'}
             </Button>

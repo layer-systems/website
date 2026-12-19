@@ -77,7 +77,7 @@ export default function PodcastsApp({ params, setParams, setTitle }: AppProps) {
             {episode && show ? 'Show' : VIEWS.find((candidate) => candidate.id === view)?.label}
           </Button>
         ) : (
-          <nav aria-label="Podcasts sections" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-lg bg-muted p-1">
+          <nav aria-label="Podcasts sections" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-xl bg-muted p-1">
             {VIEWS.map((candidate) => (
               <Button
                 key={candidate.id}
@@ -86,7 +86,7 @@ export default function PodcastsApp({ params, setParams, setTitle }: AppProps) {
                 size="sm"
                 aria-current={view === candidate.id ? 'page' : undefined}
                 onClick={() => navigate({ view: candidate.id })}
-                className={cn('h-7 flex-1 text-xs', view === candidate.id && 'bg-background shadow-sm')}
+                className={cn('h-8 flex-1 px-1.5 text-xs @lg:text-sm', view === candidate.id && 'bg-background shadow-sm')}
               >
                 {candidate.label}
               </Button>

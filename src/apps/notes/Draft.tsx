@@ -28,6 +28,7 @@ export function DraftNote({ onPublished }: { onPublished: (id: string) => void }
   const pow = usePowMining();
 
   const trimmed = draft.trim();
+  const wordCount = trimmed ? trimmed.split(/\s+/).length : 0;
 
   const handlePublish = async () => {
     // Guarded here too, not just via the button's `disabled` — React hasn't
@@ -63,8 +64,8 @@ export function DraftNote({ onPublished }: { onPublished: (id: string) => void }
   return (
     <AppLayout>
       <AppToolbar>
-        <span className="text-[13px] font-medium">New Note</span>
-        <div className="ml-auto flex items-center gap-2">
+        <span className="text-sm font-semibold">Local draft</span>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {pow.progress && <PowStatus progress={pow.progress} onCancel={pow.cancel} />}
           {draft && !publish.isPending && (
             <Button
@@ -99,18 +100,19 @@ export function DraftNote({ onPublished }: { onPublished: (id: string) => void }
         </div>
       </AppToolbar>
 
-      <AppBody className="flex flex-col p-4">
+      <AppBody className="app-canvas flex flex-col gap-3 p-4">
         <Textarea
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder={
-            user
-              ? 'Write something… it’s kept as a local draft until you publish it.'
-              : 'Write something… it’s kept as a local draft on this device. Sign in to publish it.'
-          }
+          aria-label="New note"
+          placeholder="Write something…"
           autoFocus
-          className="min-h-40 flex-1 resize-none border-0 bg-transparent p-0 text-[15px] leading-relaxed shadow-none focus-visible:ring-0"
+          className="app-panel min-h-40 flex-1 resize-none rounded-2xl bg-card p-5 text-lg leading-relaxed focus-visible:ring-2 md:text-lg"
         />
+        <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+          <span>Local draft on this device.{!user && ' Sign in to publish.'}</span>
+          <span className="tabular-nums">{wordCount} {wordCount === 1 ? 'word' : 'words'}</span>
+        </div>
       </AppBody>
     </AppLayout>
   );

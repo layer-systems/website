@@ -50,11 +50,11 @@ export default function WebBookmarksApp({ setTitle }: AppProps) {
   return (
     <AppLayout>
       <AppToolbar>
-        <span className="text-[13px] font-medium">Web Bookmarks</span>
+        <span className="text-sm font-semibold">Saved links</span>
         <Button
-          variant="ghost"
+          variant={formOpen ? "ghost" : "default"}
           size="sm"
-          className="ml-auto h-7 gap-1.5 px-2 text-xs"
+          className="ml-auto h-8 gap-1.5 px-2 text-xs"
           onClick={() => setFormOpen((open) => !open)}
         >
           {formOpen ? <X className="size-3.5" aria-hidden /> : <Plus className="size-3.5" aria-hidden />}
@@ -62,7 +62,7 @@ export default function WebBookmarksApp({ setTitle }: AppProps) {
         </Button>
       </AppToolbar>
 
-      <AppBody>
+      <AppBody className="app-canvas space-y-3 p-3 @lg:p-4">
         {formOpen && <NewBookmarkForm onDone={() => setFormOpen(false)} />}
 
         {bookmarks.isLoading ? (
@@ -184,29 +184,29 @@ function WebBookmarkRow({ event }: { event: NostrEvent }) {
   };
 
   return (
-    <article className="group border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-muted/40">
+    <article className="app-panel group p-4 motion-safe:transition-colors hover:border-primary/40">
       <div className="flex items-start justify-between gap-3">
         {url ? (
           <a
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-w-0 items-center gap-1.5 text-[14px] font-medium hover:underline"
+            className="flex min-w-0 items-center gap-1.5 text-base font-semibold hover:underline"
           >
             <span className="truncate">{title}</span>
             <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           </a>
         ) : (
-          <span className="truncate text-[14px] font-medium text-muted-foreground" title="Not a safe URL to open">
+          <span className="truncate text-base font-semibold text-muted-foreground" title="Not a safe URL to open">
             {title}
           </span>
         )}
         <span className="shrink-0 text-xs text-muted-foreground">{relativeTime(event.created_at)}</span>
       </div>
 
-      <p className="mt-0.5 truncate text-xs text-muted-foreground">{dTag}</p>
+      <p className="mt-1 truncate text-sm text-primary">{dTag}</p>
 
-      {event.content && <p className="mt-1.5 text-[13px] leading-relaxed">{event.content}</p>}
+      {event.content && <p className="mt-2 text-base leading-relaxed">{event.content}</p>}
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {topics.map((topic) => (
@@ -217,7 +217,7 @@ function WebBookmarkRow({ event }: { event: NostrEvent }) {
         <Button
           variant="ghost"
           size="sm"
-          className="ml-auto h-6 gap-1 px-1.5 text-xs text-muted-foreground opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
+          className="ml-auto h-6 gap-1 px-1.5 text-xs text-muted-foreground hover:text-destructive"
           onClick={handleDelete}
           disabled={del.isPending}
         >

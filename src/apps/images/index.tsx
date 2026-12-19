@@ -92,14 +92,14 @@ export default function ImagesApp({ params, setParams, setTitle }: AppProps) {
  * Below ~576px cards run edge to edge with only a divider between them, so
  * the picture gets the full width; wider windows show bordered cards.
  */
-const CARD_FRAME = 'overflow-hidden border-b border-border bg-card @xl:rounded-xl @xl:border @xl:shadow-sm';
+const CARD_FRAME = 'app-panel overflow-hidden';
 
 /**
  * Feed layout keys off the window's width (container queries), not the
  * viewport: a narrow window on a wide desktop should still get one column.
  * One post per row below ~768px, then a uniform grid that grows with the window.
  */
-const FEED_GRID = 'mx-auto grid w-full max-w-xl grid-cols-1 @xl:gap-4 @xl:p-3 @3xl:max-w-6xl @3xl:grid-cols-2 @3xl:gap-5 @3xl:p-5 @6xl:grid-cols-3 @[96rem]:max-w-[96rem] @[96rem]:grid-cols-4';
+const FEED_GRID = 'mx-auto grid w-full max-w-xl grid-cols-1 gap-4 p-3 @2xl:max-w-6xl @2xl:grid-cols-2 @3xl:gap-5 @3xl:p-5 @6xl:grid-cols-3 @[96rem]:max-w-[96rem] @[96rem]:grid-cols-4';
 
 export function PictureGrid({ children }: { children: ReactNode }) {
   return <div className={FEED_GRID}>{children}</div>;
@@ -122,17 +122,17 @@ function PictureFeed({ feedScope, tag, search, onTagChange, onSearchChange, onOp
       <AppToolbar className="gap-2">
         <FeedScopeSelect state={feedScope} label="Picture source" />
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground" aria-hidden />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input aria-label="Search picture posts" value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search pictures" className="h-8 pl-8 text-sm" />
         </div>
         <Button size="sm" className="h-8 shrink-0 gap-1.5 px-2.5" onClick={() => document.getElementById('image-upload')?.click()} disabled={!user} aria-label="Upload a picture">
           <ImagePlus className="size-4" aria-hidden /> <span className="hidden @md:inline">Upload</span>
         </Button>
       </AppToolbar>
-      <AppBody>
+      <AppBody className="app-canvas">
         {user && <PictureComposer onPublished={() => query.refetch()} />}
-        <div className="flex min-h-10 items-center gap-2 border-b border-border px-3 py-2">
-          <Input aria-label="Filter by hashtag" value={tag} onChange={(event) => onTagChange(event.target.value.replace(/^#/, '').trim())} placeholder="Filter #tag" className="h-7 max-w-44 text-xs" />
+        <div className="flex min-h-10 items-center gap-2 px-3 pt-3">
+          <Input aria-label="Filter by hashtag" value={tag} onChange={(event) => onTagChange(event.target.value.replace(/^#/, '').trim())} placeholder="Filter #tag" className="h-9 max-w-44 bg-card text-sm" />
           {tag && <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => onTagChange('')}><X className="size-3" aria-hidden /> Clear filter</Button>}
           {query.isFetching && <Loader2 className="ml-auto size-3.5 animate-spin text-muted-foreground" aria-label="Loading pictures" />}
         </div>
@@ -179,7 +179,7 @@ export function PictureCard({ event, onOpen }: { event: NostrEvent; onOpen: (id:
   const [ref, seen] = useSeen<HTMLElement>();
   return (
     <article ref={ref} className={cn(CARD_FRAME, 'flex min-w-0 flex-col @xl:transition-shadow @xl:hover:shadow-md motion-safe:duration-200')}>
-      <div className="px-3 py-2.5"><AuthorLine pubkey={event.pubkey} createdAt={event.created_at} size="sm" /></div>
+      <div className="px-4 py-3"><AuthorLine pubkey={event.pubkey} createdAt={event.created_at} size="sm" /></div>
       <button
         type="button"
         onClick={() => onOpen(event.id)}
@@ -306,9 +306,9 @@ function PictureComposer({ onPublished }: { onPublished: () => void }) {
 function PictureSkeleton() {
   return <div className={FEED_GRID} aria-hidden>{Array.from({ length: 6 }).map((_, index) => (
     <div key={index} className={CARD_FRAME}>
-      <div className="flex items-center gap-2 px-3 py-2.5"><Skeleton className="size-7 rounded-full" /><Skeleton className="h-3 w-28" /></div>
+      <div className="flex items-center gap-2 px-4 py-3"><Skeleton className="size-7 rounded-full" /><Skeleton className="h-3 w-28" /></div>
       <Skeleton className="aspect-square w-full rounded-none" />
-      <div className="space-y-1.5 px-3 py-2.5"><Skeleton className="h-3.5 w-2/3" /><Skeleton className="h-3 w-full" /></div>
+      <div className="space-y-1.5 px-4 py-3"><Skeleton className="h-3.5 w-2/3" /><Skeleton className="h-3 w-full" /></div>
       <div className="flex gap-2 px-3 pb-2.5"><Skeleton className="h-6 w-10" /><Skeleton className="h-6 w-10" /></div>
     </div>
   ))}</div>;

@@ -181,7 +181,7 @@ export const APPS: AppDefinition[] = [
     icon: Activity,
     category: 'system',
     component: lazy(() => import('@/apps/relays')),
-    defaultSize: { width: 720, height: 480 },
+    defaultSize: { width: 720, height: 680 },
     minSize: { width: 380, height: 280 },
     defaultEnabled: true,
   },

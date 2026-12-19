@@ -64,7 +64,7 @@ export function Overview({ pubkey, owner, ownerName, onOpenList }: OverviewProps
   return (
     <AppLayout>
       <AppToolbar>
-        <span className="shrink-0 text-[13px] font-medium">{owner ? 'Lists' : `${ownerName}’s lists`}</span>
+        <span className="max-w-1/3 truncate text-sm font-semibold">{owner ? 'Lists' : `${ownerName}’s lists`}</span>
         <div className="relative ml-auto min-w-0 max-w-56 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input
@@ -72,7 +72,7 @@ export function Overview({ pubkey, owner, ownerName, onOpenList }: OverviewProps
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Filter lists"
             aria-label="Filter lists"
-            className="h-7 pl-7 text-[13px]"
+            className="h-9 pl-7 text-sm"
           />
         </div>
         {owner && (
@@ -84,7 +84,7 @@ export function Overview({ pubkey, owner, ownerName, onOpenList }: OverviewProps
         )}
       </AppToolbar>
 
-      <AppBody>
+      <AppBody className="app-canvas px-3 pb-4">
         {overview.isLoading ? (
           <div className="space-y-2 p-4">
             {Array.from({ length: 6 }).map((_, index) => (
@@ -140,7 +140,7 @@ export function Overview({ pubkey, owner, ownerName, onOpenList }: OverviewProps
             })}
 
             <AppSectionTitle>Standard lists</AppSectionTitle>
-            <ul className="border-b border-border">
+            <ul className="app-panel mb-3 overflow-hidden">
               {standardKinds
                 .filter((info) => !needle || info.name.toLowerCase().includes(needle) || info.description.toLowerCase().includes(needle))
                 .map((info) => {
@@ -173,7 +173,7 @@ export function Overview({ pubkey, owner, ownerName, onOpenList }: OverviewProps
                 <p className="px-4 pb-2 text-xs text-muted-foreground">
                   Lists in an old format. Open one to move its items into the matching standard list.
                 </p>
-                <ul className="border-b border-border">
+                <ul className="app-panel mb-3 overflow-hidden">
                   {visibleLegacy.map((list) => (
                     <ListRow
                       key={`${list.kind}:${list.identifier}`}
@@ -216,11 +216,11 @@ function KindSection({
   onCreate?: () => void;
 }) {
   return (
-    <section className="border-b border-border" aria-labelledby={`kind-${info.kind}`}>
-      <h3 id={`kind-${info.kind}`} className="flex items-center gap-2 px-4 pt-3 pb-1 text-[13px] font-semibold">
-        <KindIcon kind={info.kind} className="size-3.5 text-muted-foreground" />
+    <section className="app-panel mb-3 overflow-hidden" aria-labelledby={`kind-${info.kind}`}>
+      <h3 id={`kind-${info.kind}`} className="flex items-center gap-2 px-4 pt-4 pb-2 text-base font-semibold">
+        <KindIcon kind={info.kind} className="size-4 text-primary" />
         {info.name}
-        <span className="font-normal text-muted-foreground">{lists.length}</span>
+        <span className="rounded-full bg-accent px-2 text-xs text-primary">{lists.length}</span>
       </h3>
       {lists.length > 0 ? (
         <ul>
@@ -278,12 +278,12 @@ function ListRow({
         {image ? (
           <img src={image} alt="" className="size-10 shrink-0 rounded-lg object-cover" loading="lazy" />
         ) : (
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
             <KindIcon kind={info.kind} className="size-4" />
           </span>
         )}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-medium">{title}</span>
+          <span className="block truncate text-base font-medium">{title}</span>
           <span className={cn('flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground')}>
             {empty && info.type === 'standard' ? (
               <span className="truncate">Empty — {info.description}</span>

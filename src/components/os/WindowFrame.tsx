@@ -1,3 +1,4 @@
+import { AppFrameContext, appStyle } from '@/os/appAppearance';
 import { Suspense, memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -162,13 +163,14 @@ function WindowFrameImpl({ win, app, focused, onSnapChange }: WindowFrameProps) 
       data-focused={focused}
       onPointerDownCapture={focus}
       className={cn(
-        'os-window pointer-events-auto absolute left-0 top-0 flex flex-col overflow-hidden border bg-background',
+        'os-app os-window pointer-events-auto absolute left-0 top-0 flex flex-col overflow-hidden border bg-background',
         // A window filling the screen has no edges to round; keeping them would
         // leave slivers of desktop showing in the corners.
         win.maximized ? 'rounded-none border-x-0 border-b-0' : 'rounded-xl',
         focused ? 'border-os-window-border' : 'border-os-window-border/70',
       )}
       style={{
+        ...appStyle(app.id),
         // Inline, because the `hidden` attribute loses to the `flex` utility
         // class. Hiding rather than unmounting keeps the app's scroll position
         // and in-flight queries intact while it is minimized.
@@ -185,7 +187,7 @@ function WindowFrameImpl({ win, app, focused, onSnapChange }: WindowFrameProps) 
             onPointerDown={startDrag}
             onDoubleClick={() => resizable && toggleMaximize(win.id)}
             className={cn(
-              'flex h-9 shrink-0 items-center gap-3 border-b px-3 select-none',
+              'app-titlebar flex h-12 shrink-0 items-center gap-3 border-b px-4 select-none',
               win.maximized ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
               focused
                 ? 'border-os-window-border bg-os-titlebar'
@@ -202,12 +204,12 @@ function WindowFrameImpl({ win, app, focused, onSnapChange }: WindowFrameProps) 
 
             <div
               className={cn(
-                'pointer-events-none flex min-w-0 flex-1 items-center justify-center gap-1.5',
+                'pointer-events-none flex min-w-0 flex-1 items-center justify-center gap-2',
                 focused ? 'text-foreground' : 'text-muted-foreground',
               )}
             >
-              <Icon className="size-3.5 shrink-0 opacity-70" aria-hidden />
-              <span className="truncate text-[13px] font-medium">{win.title}</span>
+              <span className="app-mark"><Icon className="size-4" aria-hidden /></span>
+              <span className="truncate text-sm font-semibold tracking-tight">{win.title}</span>
             </div>
 
             <div className="w-[52px] shrink-0" aria-hidden />
@@ -229,7 +231,9 @@ function WindowFrameImpl({ win, app, focused, onSnapChange }: WindowFrameProps) 
       <div className="os-window-content os-scroll relative min-h-0 flex-1 overflow-hidden">
         <ErrorBoundary fallback={<WindowErrorFallback title={win.title} />}>
           <Suspense fallback={<WindowContentSkeleton />}>
-            <AppComponent {...appProps} />
+            <AppFrameContext value={{ app, width: win.width }}>
+              <AppComponent {...appProps} />
+            </AppFrameContext>
           </Suspense>
         </ErrorBoundary>
       </div>

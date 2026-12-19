@@ -1,3 +1,4 @@
+import { AppFrameContext, appStyle } from '@/os/appAppearance';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, LayoutGrid, Zap } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -67,13 +68,13 @@ export function MobileAppShell({ onSearch }: { onSearch: () => void }) {
   );
 
   return (
-    <div className="flex h-full flex-col bg-background">
-      <header className="os-menubar-surface flex h-12 shrink-0 items-center gap-2 border-b border-os-window-border/60 px-3">
+    <div className={cn("flex h-full flex-col bg-background", activeApp && "os-app")} style={activeApp && appStyle(activeApp.id)}>
+      <header className={cn("flex shrink-0 items-center gap-2 border-b px-3", activeApp ? "app-titlebar h-14" : "os-menubar-surface h-12 border-os-window-border/60")}>
         {active ? (
           <button
             type="button"
             onClick={() => closeWindow(active.id)}
-            className="-ml-1 flex items-center gap-1 rounded px-1 py-1 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="-ml-1 flex items-center gap-1 rounded-lg px-1 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ChevronLeft className="size-5" aria-hidden />
             Home
@@ -85,7 +86,10 @@ export function MobileAppShell({ onSearch }: { onSearch: () => void }) {
           </span>
         )}
 
-        <span className="mx-auto truncate text-sm font-medium">{active?.title}</span>
+        <span className="mx-auto flex min-w-0 items-center gap-2 text-sm font-semibold tracking-tight">
+          {activeApp && <span className="app-mark"><activeApp.icon className="size-4" aria-hidden /></span>}
+          <span className="truncate">{active?.title}</span>
+        </span>
 
         <NowPlaying compact />
         <NotificationsSheet />
@@ -93,7 +97,7 @@ export function MobileAppShell({ onSearch }: { onSearch: () => void }) {
         {windows.length > 0 ? (
           <Sheet open={switcherOpen} onOpenChange={setSwitcherOpen}>
             <SheetTrigger
-              className="rounded p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="rounded-lg p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               aria-label="Open app switcher"
             >
               <LayoutGrid className="size-5" aria-hidden />
@@ -147,12 +151,14 @@ export function MobileAppShell({ onSearch }: { onSearch: () => void }) {
             }
           >
             <Suspense fallback={<MobileSkeleton />}>
-              <activeApp.component
-                windowId={active.id}
-                params={active.params}
-                setTitle={setTitle}
-                setParams={setParams}
-              />
+              <AppFrameContext value={{ app: activeApp }}>
+                <activeApp.component
+                  windowId={active.id}
+                  params={active.params}
+                  setTitle={setTitle}
+                  setParams={setParams}
+                />
+              </AppFrameContext>
             </Suspense>
           </ErrorBoundary>
         ) : (

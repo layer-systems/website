@@ -86,7 +86,7 @@ export default function AppStoreApp({ params, setParams, setTitle }: AppProps) {
   return (
     <AppLayout className="@container">
       <AppToolbar className="gap-3">
-        <div role="group" aria-label="Store sections" className="flex shrink-0 rounded-lg bg-muted p-0.5">
+        <div role="group" aria-label="Store sections" className="flex shrink-0 rounded-xl bg-muted p-1">
           <ViewButton active={view === 'discover'} onClick={() => goTo('discover')} icon={<LayoutGrid className="size-4" aria-hidden />}>
             Discover
           </ViewButton>
@@ -106,7 +106,7 @@ export default function AppStoreApp({ params, setParams, setTitle }: AppProps) {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search apps"
             aria-label="Search apps"
-            className="h-8 rounded-full pl-8 text-sm"
+            className="h-9 rounded-xl bg-muted/60 pl-8 text-sm"
           />
         </div>
       </AppToolbar>
@@ -157,7 +157,7 @@ function PageTitle({ eyebrow, title, children }: { eyebrow: string; title: strin
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{eyebrow}</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-primary">{eyebrow}</p>
         <h1 className="text-3xl font-extrabold tracking-tight @xl:text-[2.5rem] @xl:leading-tight">{title}</h1>
       </div>
       {children}

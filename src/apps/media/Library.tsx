@@ -101,7 +101,7 @@ export function Library({
     );
   } else if (view === 'grid') {
     body = (
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2 p-3">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3 p-4">
         {blobs.map((blob) => (
           <li key={blob.sha256}>
             <GridItem blob={blob} serverCount={library.servers.length} onOpen={() => setOpenHash(blob.sha256)} />
@@ -280,7 +280,7 @@ function LibrarySkeleton({ view }: { view: View }) {
     );
   }
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2 p-3" aria-hidden>
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3 p-4" aria-hidden>
       {Array.from({ length: 12 }, (_, index) => (
         <Skeleton key={index} className="aspect-square rounded-lg" />
       ))}

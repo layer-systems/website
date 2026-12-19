@@ -59,7 +59,7 @@ export function Composer({ kind = 1, replyTags, placeholder = 'What’s happenin
   };
 
   return (
-    <div className="flex gap-3 border-b border-border px-4 py-3">
+    <div className="app-panel flex gap-3 p-4 focus-within:ring-2 focus-within:ring-ring/50">
       <Avatar className="size-9 shrink-0">
         {picture && <AvatarImage src={picture} alt="" />}
         <AvatarFallback className="text-xs">{name.slice(0, 2).toUpperCase()}</AvatarFallback>
@@ -78,16 +78,16 @@ export function Composer({ kind = 1, replyTags, placeholder = 'What’s happenin
           }}
           placeholder={placeholder}
           rows={2}
-          className="min-h-16 resize-none border-0 bg-transparent p-0 text-[15px] shadow-none focus-visible:ring-0"
+          className="min-h-16 resize-none border-0 bg-transparent p-0 text-lg shadow-none focus-visible:ring-0 md:text-lg dark:bg-transparent"
         />
 
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {pow.progress ? (
             <PowStatus progress={pow.progress} onCancel={pow.cancel} />
           ) : (
-            <span className="text-xs text-muted-foreground">⌘↵ to publish</span>
+            <span className="hidden text-xs text-muted-foreground @md:inline">⌘↵ to publish</span>
           )}
-          <div className="flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1">
             <PowControl settings={pow.settings} onChange={pow.setSettings} disabled={publish.isPending} />
             <Button size="sm" onClick={submit} disabled={!trimmed || publish.isPending} className="gap-1.5">
               {publish.isPending ? (

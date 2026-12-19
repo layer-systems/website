@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { appStyle } from '@/os/appAppearance';
 import { Zap } from 'lucide-react';
 import { AppBody, AppLayout } from '@/components/os/AppChrome';
 import { Button } from '@/components/ui/button';
@@ -23,15 +24,17 @@ export default function AboutApp({ setTitle }: AppProps) {
 
   return (
     <AppLayout>
-      <AppBody className="px-6 py-6">
+      <AppBody className="app-canvas p-4 @lg:p-6">
         <div className="mx-auto max-w-md space-y-6">
-          <header className="space-y-2">
-            <span className="inline-flex size-11 items-center justify-center rounded-xl border border-border bg-background shadow-sm">
-              <Zap className="size-5 text-primary" aria-hidden />
-            </span>
-            <h1 className="text-xl font-semibold tracking-tight">{APP_NAME}</h1>
-            <p className="text-xs text-muted-foreground">Version {APP_VERSION}</p>
-            <p className="text-sm leading-relaxed text-muted-foreground">
+          <header className="app-panel overflow-hidden">
+            <div className="os-desktop-surface flex min-h-44 flex-col justify-end p-5 text-white">
+              <div className="os-icon-label">
+                <Zap className="mb-2 size-8 fill-white drop-shadow" aria-hidden />
+                <h1 className="text-4xl font-bold tracking-tight">{APP_NAME}</h1>
+                <p className="text-sm font-medium">Version {APP_VERSION}</p>
+              </div>
+            </div>
+            <p className="p-5 text-base leading-relaxed">
               A Nostr client shaped like a desktop. Every part of it is an app in a window you
               can move, resize, stack and keep open side by side — reading a thread does not
               have to cost you the feed you were scrolling.
@@ -39,13 +42,13 @@ export default function AboutApp({ setTitle }: AppProps) {
           </header>
 
           <section className="space-y-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <h2 className="text-lg font-semibold tracking-tight">
               Apps
             </h2>
-            <ul className="divide-y divide-border rounded-lg border border-border">
+            <ul className="app-panel divide-y divide-border">
               {apps.map((app) => (
                 <li key={app.id} className="flex items-center gap-3 px-3 py-2.5">
-                  <app.icon className="size-4 shrink-0 text-primary" aria-hidden />
+                  <span className="app-mark size-9 rounded-xl" style={appStyle(app.id)}><app.icon className="size-5" aria-hidden /></span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{app.title}</p>
                     <p className="truncate text-xs text-muted-foreground">{app.description}</p>
@@ -75,10 +78,10 @@ export default function AboutApp({ setTitle }: AppProps) {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <h2 className="text-lg font-semibold tracking-tight">
               Keyboard
             </h2>
-            <ul className="divide-y divide-border rounded-lg border border-border">
+            <ul className="app-panel divide-y divide-border">
               {SHORTCUTS.map(([keys, action]) => (
                 <li key={keys} className="flex items-center justify-between px-3 py-2 text-sm">
                   <span>{action}</span>
@@ -94,7 +97,7 @@ export default function AboutApp({ setTitle }: AppProps) {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <h2 className="text-lg font-semibold tracking-tight">
               Protocol
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">

@@ -45,7 +45,7 @@ export function BookmarkButton({ target, className }: { target: BookmarkTarget; 
       ) : (
         <Bookmark className="size-3.5" aria-hidden />
       )}
-      {bookmarked ? 'Bookmarked' : 'Bookmark'}
+      <span className="sr-only @md:not-sr-only">{bookmarked ? 'Bookmarked' : 'Bookmark'}</span>
     </Button>
   );
 }
