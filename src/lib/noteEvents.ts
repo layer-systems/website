@@ -28,6 +28,7 @@ export function keepKnownPost(old: unknown, next: unknown) {
 export const publishedKey = ['nostr', 'published-posts'] as const;
 
 export function rememberPost(client: QueryClient, event: NostrEvent) {
+  if (isExpired(event)) return;
   if (event.kind === 1 || event.kind === 20) {
     client.setQueryData(['nostr', event.kind === 1 ? 'note' : 'image', event.id], event);
   }

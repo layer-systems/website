@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNostr } from '@nostrify/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLiveEvents, useReadRelays } from '@/hooks/useLiveEvents';
+import { useEventExpiry, useLiveEvents, useReadRelays } from '@/hooks/useLiveEvents';
 import { keepKnownPost, mergeEvents } from '@/lib/noteEvents';
 import { Loader2 } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
@@ -42,8 +42,9 @@ import type { AppProps } from '@/os/types';
 function useNote(id: string | undefined, relays: string[] | undefined) {
   const { nostr } = useNostr();
 
-  return useQuery<NostrEvent | null>({
-    queryKey: ['nostr', 'note', id ?? ''],
+  const queryKey = useMemo(() => ['nostr', 'note', id ?? ''], [id]);
+  const query = useQuery<NostrEvent | null>({
+    queryKey,
     enabled: Boolean(id),
     queryFn: async ({ signal }) => {
       const [event] = await nostr.query([{ ids: [id!] }], {
@@ -55,10 +56,13 @@ function useNote(id: string | undefined, relays: string[] | undefined) {
     staleTime: (query) => query.state.data ? 5 * 60_000 : 0,
     structuralSharing: keepKnownPost,
   });
+  useEventExpiry(queryKey, query.data);
+  return query;
 }
 
 /** Most parent lookups a single thread load will chase for missing ancestors. */
 const MAX_ANCESTOR_LOOKUPS = 8;
+const THREAD_LIMIT = 500;
 
 /**
  * Every kind-1 event of the thread `opened` belongs to, loaded by its real
@@ -73,7 +77,8 @@ function useThread(opened: NostrEvent | undefined, relays: string[], highlightId
   const rootId = opened && threadRootId(opened);
   const ids = opened && rootId ? [...new Set([rootId, opened.id])] : [];
   const thread = useLiveEvents('thread', {
-    filters: ids.length ? [{ kinds: [1], '#e': ids, limit: 500 }] : [],
+    filters: ids.length ? [{ kinds: [1], '#e': ids, limit: THREAD_LIMIT }] : [],
+    limit: THREAD_LIMIT,
     hints: relays,
     // A relay's #e filter also matches citations and unrelated mentions.
     accept: (event) => Boolean(event.content.trim())

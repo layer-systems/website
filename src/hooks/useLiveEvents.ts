@@ -4,6 +4,7 @@ import type { NostrEvent, NostrFilter } from '@nostrify/nostrify';
 import { onlineManager, skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { matchFilters } from 'nostr-tools';
 import { mergeEvents, publishedKey } from '@/lib/noteEvents';
+import { eventExpiration, isExpired } from '@/lib/nostrUtils';
 import { useAppContext } from './useAppContext';
 
 const subscribeOnline = (listener: () => void) => onlineManager.subscribe(listener);
@@ -11,14 +12,42 @@ const subscribeOnline = (listener: () => void) => onlineManager.subscribe(listen
 export function useReadRelays(hints?: string[]) {
   const { config } = useAppContext();
   const read = config.relayMetadata.relays.filter((relay) => relay.read).map((relay) => relay.url);
-  return [...new Set([...read, ...(hints ?? [])])].sort();
+  // An explicit route must not disclose a deep link's targets to other relays.
+  return [...new Set(hints?.length ? hints : read)].sort();
+}
+
+/** Enforce NIP-40 even while a view is paused, offline, or receiving no events. */
+export function useEventExpiry(key: readonly string[], cached: NostrEvent[] | NostrEvent | null | undefined) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!cached) return;
+    const deadline = Array.isArray(cached)
+      ? cached.reduce((min, event) => Math.min(min, eventExpiration(event)), Infinity)
+      : eventExpiration(cached);
+    if (!Number.isFinite(deadline)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const prune = () => {
+      const delay = deadline * 1000 - Date.now();
+      if (delay > 0) {
+        // Long deadlines can exceed the browser's signed 32-bit timer range.
+        timer = setTimeout(prune, Math.min(delay, 2_147_483_647));
+        return;
+      }
+      client.setQueryData<NostrEvent[] | NostrEvent | null>(key, (old) => {
+        if (Array.isArray(old)) return old.filter((event) => !isExpired(event));
+        return old && isExpired(old) ? null : old;
+      });
+    };
+    prune();
+    return () => clearTimeout(timer);
+  }, [cached, client, key]);
 }
 
 interface Options {
   filters: NostrFilter[];
   hints?: string[];
   accept: (event: NostrEvent) => boolean;
-  limit?: number;
+  limit: number;
   live?: boolean;
 }
 
@@ -45,6 +74,8 @@ export function useLiveEvents(name: string, { filters, hints, accept, limit, liv
   const [failed, setFailed] = useState<string | null>(null);
   const lastRefresh = useRef(refresh);
 
+  useEventExpiry(key, cached);
+
   useEffect(() => {
     if (!enabled || !online) return;
     // Pausing a feed while reading must not itself trigger a refresh.
@@ -65,9 +96,23 @@ export function useLiveEvents(name: string, { filters, hints, accept, limit, liv
       pending = [];
       setFailed(null);
     };
+    // NRelay1 can consume CLOSED without notifying NPool. Renew even after
+    // EOSE, without waiting for the pooled iterator to settle.
+    const renew = () => {
+      if (pending.length) flush();
+      controller.abort();
+      refetch();
+    };
+    if (live) retry = setTimeout(renew, 60_000);
     const timeout = setTimeout(() => {
       if (pending.length) flush();
-      if (!client.getQueryData(key)) setFailed(scope);
+      if (!client.getQueryData(key)) {
+        setFailed(scope);
+        if (live) {
+          clearTimeout(retry);
+          retry = setTimeout(renew, 15_000);
+        }
+      }
       if (!live) controller.abort();
     }, 6000);
 
@@ -81,7 +126,8 @@ export function useLiveEvents(name: string, { filters, hints, accept, limit, liv
           if (!live) return;
         } else if (request.matches(message[2])) {
           pending.push(message[2]);
-          timer ??= setTimeout(flush, 150);
+          if (pending.length >= limit) flush();
+          else timer ??= setTimeout(flush, 150);
         }
       }
     };
@@ -90,6 +136,7 @@ export function useLiveEvents(name: string, { filters, hints, accept, limit, liv
     const onEnd = () => {
       if (signal.aborted) return;
       clearTimeout(timeout);
+      clearTimeout(retry);
       if (pending.length) flush();
       if (!client.getQueryData(key)) setFailed(scope);
       if (live) retry = setTimeout(refetch, 15_000);

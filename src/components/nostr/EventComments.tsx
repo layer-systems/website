@@ -26,6 +26,7 @@ export function EventComments({ event, relays }: { event: NostrEvent; relays?: s
   );
   const comments = useLiveEvents('event-comments', {
     filters,
+    limit: filters.reduce((total, filter) => total + (filter.limit ?? 0), 0),
     hints: relays,
     accept: (comment) => {
       if (!comment.content.trim()) return false;

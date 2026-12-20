@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { useLiveEvents } from '@/hooks/useLiveEvents';
+import { useEventExpiry, useLiveEvents } from '@/hooks/useLiveEvents';
 import { keepKnownPost, rememberPost } from '@/lib/noteEvents';
 import { useNostr } from '@nostrify/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -43,8 +43,9 @@ function usePictures({ authors }: FeedScopeState, tag: string) {
 
 function usePicture(id: string | undefined) {
   const { nostr } = useNostr();
-  return useQuery<NostrEvent | null>({
-    queryKey: ['nostr', 'image', id ?? ''],
+  const queryKey = useMemo(() => ['nostr', 'image', id ?? ''], [id]);
+  const query = useQuery<NostrEvent | null>({
+    queryKey,
     enabled: Boolean(id),
     queryFn: async ({ signal }) => {
       const events = await nostr.query([{ ids: [id!], kinds: [20] }], {
@@ -55,6 +56,8 @@ function usePicture(id: string | undefined) {
     staleTime: 5 * 60_000,
     structuralSharing: keepKnownPost,
   });
+  useEventExpiry(queryKey, query.data);
+  return query;
 }
 
 export default function ImagesApp({ params, setParams, setTitle }: AppProps) {
