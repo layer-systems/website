@@ -1,6 +1,6 @@
 import { AppFrameContext, appStyle } from '@/os/appAppearance';
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, LayoutGrid, Zap } from 'lucide-react';
+import { Activity, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, LayoutGrid, X, Zap } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { LoginArea } from '@/components/auth/LoginArea';
@@ -17,7 +17,8 @@ import {
 import { useWindowManager } from '@/os/useWindowManager';
 import { getApp } from '@/os/registry';
 import { cn } from '@/lib/utils';
-import type { AppParams } from '@/os/types';
+import { useNostrLogin } from '@nostrify/react/login';
+import type { AppParams, WindowState } from '@/os/types';
 import { useHomeScreen } from '@/hooks/useHomeScreen';
 import { iconAtPoint, useIconDrag, type DragPoint } from '@/os/useIconDrag';
 import { isFolderId } from '@/lib/appFolders';
@@ -32,40 +33,13 @@ import { HomeIconMenu } from './HomeIconMenu';
  * app at a time.
  */
 export function MobileAppShell({ onSearch }: { onSearch: () => void }) {
-  const {
-    windows,
-    focusedId,
-    openApp,
-    focusWindow,
-    restoreWindow,
-    closeWindow,
-    setWindowTitle,
-    setWindowParams,
-  } = useWindowManager();
-  const [switcherOpen, setSwitcherOpen] = useState(false);
-
+  const { windows, focusedId, openApp, minimizeAll } = useWindowManager();
+  const { logins } = useNostrLogin();
   const active = useMemo(
     () => windows.find((win) => win.id === focusedId && !win.minimized),
     [windows, focusedId],
   );
   const activeApp = active ? getApp(active.appId) : undefined;
-  const activeId = active?.id;
-
-  // Stable per-window callbacks: apps set their title from an effect keyed on
-  // `setTitle`, so a fresh function on every shell render would re-run it.
-  const setTitle = useCallback(
-    (title: string) => {
-      if (activeId) setWindowTitle(activeId, title);
-    },
-    [activeId, setWindowTitle],
-  );
-
-  const setParams = useCallback(
-    (params: AppParams) => {
-      if (activeId) setWindowParams(activeId, params);
-    },
-    [activeId, setWindowParams],
-  );
 
   return (
     <div className={cn("flex h-full flex-col bg-background", activeApp && "os-app")} style={activeApp && appStyle(activeApp.id)}>
@@ -73,16 +47,16 @@ export function MobileAppShell({ onSearch }: { onSearch: () => void }) {
         {active ? (
           <button
             type="button"
-            onClick={() => closeWindow(active.id)}
-            className="-ml-1 flex items-center gap-1 rounded-lg px-1 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            onClick={minimizeAll}
+            className="-ml-1 flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ChevronLeft className="size-5" aria-hidden />
             Home
           </button>
         ) : (
-          <span className="flex items-center gap-1.5 text-sm font-semibold">
-            <Zap className="size-5 fill-primary text-primary" aria-hidden />
-            LAYER.systems
+          <span className="flex min-w-0 items-center gap-1.5 truncate text-sm font-semibold">
+            <Zap className="size-5 shrink-0 fill-primary text-primary" aria-hidden />
+            <span className="truncate">LAYER.systems</span>
           </span>
         )}
 
@@ -94,78 +68,116 @@ export function MobileAppShell({ onSearch }: { onSearch: () => void }) {
         <NowPlaying compact />
         <NotificationsSheet />
 
-        {windows.length > 0 ? (
-          <Sheet open={switcherOpen} onOpenChange={setSwitcherOpen}>
-            <SheetTrigger
-              className="rounded-lg p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              aria-label="Open app switcher"
-            >
-              <LayoutGrid className="size-5" aria-hidden />
-            </SheetTrigger>
-            <SheetContent side="bottom" className="max-h-[70vh]">
-              <SheetHeader>
-                <SheetTitle>Open apps</SheetTitle>
-                <SheetDescription>Switch between the apps you have running.</SheetDescription>
-              </SheetHeader>
-              <div className="os-scroll overflow-y-auto px-4 pb-6">
-                {[...windows].reverse().map((win) => {
-                  const app = getApp(win.appId);
-                  if (!app) return null;
-                  return (
-                    <button
-                      key={win.id}
-                      type="button"
-                      onClick={() => {
-                        // Focusing alone leaves a minimized window minimized,
-                        // and the shell only renders a window that is focused
-                        // *and* not minimized — the home screen would stay up.
-                        if (win.minimized) restoreWindow(win.id);
-                        else focusWindow(win.id);
-                        setSwitcherOpen(false);
-                      }}
-                      className={cn(
-                        'flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left',
-                        win.id === focusedId ? 'bg-accent' : 'hover:bg-muted',
-                      )}
-                    >
-                      <app.icon className="size-5 text-primary" aria-hidden />
-                      <span className="truncate text-sm font-medium">{win.title}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </SheetContent>
-          </Sheet>
-        ) : (
-          <LoginArea />
-        )}
+        {windows.length > 0 && <AppSwitcher />}
+        <LoginArea className={cn(active && 'hidden')} />
       </header>
 
-      <div className="os-scroll min-h-0 flex-1 overflow-hidden">
-        {active && activeApp ? (
-          <ErrorBoundary
-            fallback={
-              <div className="p-8 text-center text-sm text-muted-foreground">
-                {active.title} stopped responding.
-              </div>
-            }
-          >
-            <Suspense fallback={<MobileSkeleton />}>
-              <AppFrameContext value={{ app: activeApp }}>
-                <activeApp.component
-                  windowId={active.id}
-                  params={active.params}
-                  setTitle={setTitle}
-                  setParams={setParams}
-                />
-              </AppFrameContext>
-            </Suspense>
-          </ErrorBoundary>
-        ) : (
-          <HomeScreen onOpen={openApp} onSearch={onSearch} />
-        )}
+      <div className="os-scroll min-h-0 flex-1 overflow-hidden" key={logins[0]?.pubkey ?? 'guest'}>
+        {!active && <HomeScreen onOpen={openApp} onSearch={onSearch} />}
+        {windows.map((win) => (
+          <MobileWindow key={win.id} win={win} active={win.id === active?.id} />
+        ))}
       </div>
     </div>
+  );
+}
+
+function MobileWindow({ win, active }: { win: WindowState; active: boolean }) {
+  const { setWindowTitle, setWindowParams } = useWindowManager();
+  const setTitle = useCallback((title: string) => setWindowTitle(win.id, title), [setWindowTitle, win.id]);
+  const setParams = useCallback((params: AppParams) => setWindowParams(win.id, params), [setWindowParams, win.id]);
+
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = content.current;
+    return () => {
+      // Hidden videos keep playing even after their controls disappear.
+      element?.querySelectorAll('video').forEach((video) => video.pause());
+    };
+  }, [active]);
+
+  // Load saved apps on first use, then preserve state and scroll position
+  // while Activity disconnects effects in the background.
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
+  const app = getApp(win.appId);
+  if (!app || !visited) return null;
+
+  return (
+    <Activity mode={active ? 'visible' : 'hidden'}>
+      <div className="h-full" ref={content}>
+        <ErrorBoundary fallback={
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            {win.title} stopped responding. Close it in the app switcher and reopen it to retry.
+          </div>
+        }>
+          <Suspense fallback={<MobileSkeleton />}>
+            <AppFrameContext value={{ app }}>
+              <app.component windowId={win.id} params={win.params} setTitle={setTitle} setParams={setParams} />
+            </AppFrameContext>
+          </Suspense>
+        </ErrorBoundary>
+      </div>
+    </Activity>
+  );
+}
+
+function AppSwitcher() {
+  const { windows, focusedId, restoreWindow, closeWindow } = useWindowManager();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        className="relative grid size-11 shrink-0 place-items-center rounded-xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+        aria-label="Open app switcher"
+      >
+        <LayoutGrid className="size-5" aria-hidden />
+        <span className="absolute top-0 right-0 min-w-4 rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground" aria-hidden>
+          {windows.length}
+        </span>
+      </SheetTrigger>
+      <SheetContent side="bottom" className="max-h-[80dvh] gap-0 rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <SheetHeader className="pr-12">
+          <SheetTitle>Open apps</SheetTitle>
+          <SheetDescription>Choose an app to pick up where you left off.</SheetDescription>
+        </SheetHeader>
+        <div className="os-scroll space-y-1 overflow-y-auto px-3">
+          {[...windows].reverse().map((win) => {
+            const app = getApp(win.appId);
+            if (!app) return null;
+            const current = win.id === focusedId;
+            return (
+              <div key={win.id} className={cn('flex items-center rounded-xl pr-1', current && 'bg-accent')}>
+                <button
+                  type="button"
+                  aria-current={current || undefined}
+                  onClick={() => {
+                    restoreWindow(win.id);
+                    setOpen(false);
+                  }}
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                >
+                  <span className="app-mark size-10 rounded-xl" style={appStyle(app.id)}>
+                    <app.icon className="size-5" aria-hidden />
+                  </span>
+                  <span className="truncate text-sm font-semibold">{win.title}</span>
+                  {current && <span className="ml-auto text-xs font-medium text-accent-foreground">Current</span>}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Close ${win.title}`}
+                  onClick={() => closeWindow(win.id)}
+                  className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 

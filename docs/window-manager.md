@@ -46,7 +46,8 @@ Four rules are worth knowing because they are not obvious from the action names:
 **Singletons.** `OPEN_APP` on an app with `singleton !== false` does not create a second
 window: it focuses the existing one, un-minimizes it, and replaces its params if any were
 passed. Only `notes` opts out (`singleton: false`), because comparing two threads
-side by side is the point.
+side by side is the point. Launching Note without parameters resumes the shared
+local draft if it is already open.
 
 **Z-index normalisation.** Focusing sets `z = maxZ + 1`. Once `maxZ` would pass 9000
 (`Z_NORMALIZE_THRESHOLD`), every window is renumbered from 1 in its current order. Without
@@ -120,7 +121,8 @@ un-maximize it first.
 ## Persistence (`persistence.ts`)
 
 Stored in `localStorage` under `nostr:os-session`, versioned (`version: 1`), debounced by
-300ms so dragging does not thrash storage. On load:
+300ms so dragging does not thrash storage. A pending save runs on `pagehide` if
+you reload or leave before the timer expires. On load:
 
 - The payload is validated with a Zod schema; anything malformed or from another version
   is discarded and the desktop boots empty.
@@ -176,3 +178,9 @@ Layout resets preserve folders. Only apps enabled in the App Store appear.
 Below 768px wide or on a coarse pointer screen up to 500px tall, the shell
 shows one full-screen app at a time with an app switcher. The same windows
 return to desktop mode when the viewport grows.
+
+**Home** minimizes all windows. The switcher shows open apps in order of
+recent use and lets you resume or close each one. Visited apps retain their
+in-memory state and scroll position while hidden. Switching accounts, changing
+shells or reloading resets this temporary state. Saved drafts and window
+parameters still use their usual storage.

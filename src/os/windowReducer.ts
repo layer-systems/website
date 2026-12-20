@@ -105,6 +105,14 @@ function topmostVisible(windows: WindowState[]): string | null {
   return visible.reduce((best, win) => (win.z > best.z ? win : best)).id;
 }
 
+/** Multi-window apps can compare deep links, but have one shared blank
+ * workspace (e.g. Note's device-local draft) when launched without params. */
+export function findReusableWindow(windows: WindowState[], app: AppDefinition, params: AppParams = {}) {
+  if (app.singleton !== false) return windows.find((win) => win.appId === app.id);
+  if (Object.keys(params).length) return undefined;
+  return windows.find((win) => win.appId === app.id && !Object.keys(win.params).length);
+}
+
 export function windowReducer(
   state: WindowManagerState,
   action: WindowAction,
@@ -113,17 +121,14 @@ export function windowReducer(
     case 'OPEN_APP': {
       const { app, params = {}, viewport } = action;
 
-      if (app.singleton !== false) {
-        const existing = state.windows.find((w) => w.appId === app.id);
-        if (existing) {
-          const withParams = Object.keys(params).length > 0
-            ? mapWindow(state, existing.id, (win) => ({ ...win, params }))
-            : state;
-          return raise(
-            mapWindow(withParams, existing.id, (win) => ({ ...win, minimized: false })),
-            existing.id,
-          );
-        }
+      const existing = findReusableWindow(state.windows, app, params);
+      if (existing) {
+        const updated = mapWindow(state, existing.id, (win) => ({
+          ...win,
+          params: Object.keys(params).length ? params : win.params,
+          minimized: false,
+        }));
+        return raise(updated, existing.id);
       }
 
       const size = fitSize(app.defaultSize, app.minSize, viewport);

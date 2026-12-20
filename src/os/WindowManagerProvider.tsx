@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useReducer } from 'react';
 import { WindowManagerContext, type WindowManagerContextType } from './WindowManagerContext';
 import { initialState, windowReducer } from './windowReducer';
 import { getApp, minSizeMap } from './registry';
@@ -78,12 +78,20 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // Persist the session, debounced so dragging does not thrash localStorage.
-  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Debounce drag updates, but don't lose the last navigation on a quick
+  // reload. Stop listening once saved so an idle tab can't overwrite a newer one.
   useEffect(() => {
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => saveSession(state), SAVE_DEBOUNCE_MS);
-    return () => clearTimeout(timerRef.current);
+    const save = () => {
+      clearTimeout(timer);
+      window.removeEventListener('pagehide', save);
+      saveSession(state);
+    };
+    const timer = setTimeout(save, SAVE_DEBOUNCE_MS);
+    window.addEventListener('pagehide', save);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pagehide', save);
+    };
   }, [state]);
 
   const windows = useMemo(

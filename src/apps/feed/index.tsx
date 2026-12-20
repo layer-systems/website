@@ -115,12 +115,16 @@ export default function FeedApp({ setTitle, windowId }: AppProps) {
           visibleNotes.map((event) => <NoteCard key={event.id} event={event} className="app-panel" />)
         ) : (
           <EmptyState
-            title="Nothing came back"
-            hint="Your relays returned no notes. Check the Relays app or try again."
+            title="No notes yet"
+            hint="Your relays returned no notes. Try again or check your connections."
             action={
-              <Button size="sm" variant="outline" onClick={() => query.refetch()}>
-                Try again
-              </Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button variant="outline" onClick={() => openApp('relays')}>Check relays</Button>
+                <Button disabled={query.isFetching} onClick={() => query.refetch()}>
+                  <RotateCw className={query.isFetching ? 'motion-safe:animate-spin' : undefined} aria-hidden />
+                  Try again
+                </Button>
+              </div>
             }
           />
         )}
