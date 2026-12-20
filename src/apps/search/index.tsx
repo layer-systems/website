@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNostr } from '@nostrify/react';
+import { mergeEvents } from '@/lib/noteEvents';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NostrEvent, NostrMetadata } from '@nostrify/nostrify';
 import { nip05 } from 'nostr-tools';
@@ -25,6 +26,7 @@ const LIMIT = 50;
 const DEFAULT_SEARCH_RELAYS = ['wss://relay.ditto.pub/', 'wss://search.nos.today/'];
 
 interface SearchResults {
+  resolvedPubkey?: string;
   notes: NostrEvent[];
   profiles: NostrEvent[];
 }
@@ -72,7 +74,7 @@ function useSearch(input: SearchInput) {
           ],
           options,
         );
-        return { notes: events.filter((event) => event.kind === 1), profiles: events.filter((event) => event.kind === 0) };
+        return { resolvedPubkey: pointer.pubkey, notes: events.filter((event) => event.kind === 1), profiles: events.filter((event) => event.kind === 0) };
       }
 
       if (input.type === 'empty') return { notes: [], profiles: [] };
@@ -107,6 +109,13 @@ function useSearch(input: SearchInput) {
         profiles: input.type === 'text' ? profiles.filter((event) => profileMatches(event, input.value)) : profiles,
       };
     },
+    structuralSharing: (old, next) => {
+      const current = next as SearchResults;
+      const previous = old as SearchResults | undefined;
+      // A NIP-05 address can change owners between searches.
+      const known = previous?.resolvedPubkey === current.resolvedPubkey ? previous?.notes : undefined;
+      return { ...current, notes: mergeEvents(known, current.notes.filter((note) => note.content.trim()), LIMIT) };
+    },
     staleTime: 30_000,
   });
 }
@@ -120,7 +129,9 @@ export default function SearchApp({ setTitle }: AppProps) {
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    setSubmitted(parseSearchInput(term));
+    const input = parseSearchInput(term);
+    if (input.type !== 'empty' && JSON.stringify(input) === JSON.stringify(submitted)) void results.refetch();
+    else setSubmitted(input);
   };
 
   return (
@@ -166,7 +177,7 @@ export default function SearchApp({ setTitle }: AppProps) {
           />
         ) : results.isLoading ? (
           <SearchSkeleton />
-        ) : results.isError ? (
+        ) : results.isError && !results.data ? (
           <EmptyState title="Search unavailable" hint="Your relays could not complete this search. Try again in a moment." action={<Button size="sm" variant="outline" onClick={() => results.refetch()}>Try again</Button>} />
         ) : (results.data?.notes.length ?? 0) + (results.data?.profiles.length ?? 0) === 0 ? (
           <EmptyState title="No results found" hint="Try a broader phrase, another relay, or check the spelling of the identifier." />

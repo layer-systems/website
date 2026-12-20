@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { useNostr } from '@nostrify/react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { AppBody, AppLayout, AppSectionTitle, EmptyState } from '@/components/os/AppChrome';
 import { LoginRequired } from '@/components/nostr/LoginRequired';
+import { mergeEvents, rememberPost } from '@/lib/noteEvents';
 import { NoteCard } from '@/components/nostr/NoteCard';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -16,16 +17,23 @@ import type { AppProps } from '@/os/types';
 
 function useBookmarkedNotes(ids: string[]) {
   const { nostr } = useNostr();
+  const client = useQueryClient();
 
   return useQuery<NostrEvent[]>({
     queryKey: ['nostr', 'bookmarked-notes', ids.join(',')],
     enabled: ids.length > 0,
     queryFn: async ({ signal }) => {
-      const events = await nostr.query([{ ids, limit: ids.length }], {
+      const events = await nostr.query([{ ids, kinds: [1], limit: ids.length }], {
         signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
       });
-      const order = new Map(ids.map((id, index) => [id, index]));
-      return [...events].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+      // Adding or removing one bookmark changes the query key. Reuse known
+      // notes by id, in the new list's order, even if a relay only returns a subset.
+      const wanted = new Set(ids);
+      const known = ids.flatMap((id) => client.getQueryData<NostrEvent>(['nostr', 'note', id]) ?? []);
+      const notes = mergeEvents(known, events).filter((event) => wanted.has(event.id) && event.kind === 1);
+      const byId = new Map(notes.map((event) => [event.id, event]));
+      for (const note of notes) rememberPost(client, note);
+      return [...wanted].flatMap((id) => byId.get(id) ?? []);
     },
     staleTime: 60_000,
   });
@@ -49,7 +57,7 @@ export default function BookmarksApp({ setTitle }: AppProps) {
   // React Query leaves `data` undefined on a failed query too, so an error
   // must be checked before treating "no data" as "no bookmarks" — otherwise
   // a relay/network failure reads as an empty list.
-  const isError = notes.isError || articles.isError;
+  const isError = (notes.isError || articles.isError) && !notes.data?.length && !articles.data?.length;
   const isEmpty =
     !isLoading && !isError && (notes.data?.length ?? 0) === 0 && (articles.data?.length ?? 0) === 0;
 

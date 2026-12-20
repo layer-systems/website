@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { MessageSquare, MessageSquareReply, Link2 } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
+import { rememberPost } from '@/lib/noteEvents';
+import { useQueryClient } from '@tanstack/react-query';
 import { nip19 } from 'nostr-tools';
 import { AuthorLine } from './AuthorLine';
 import { NoteContent } from './NoteContent';
@@ -34,6 +36,7 @@ interface NoteCardProps {
  * thin action row — no oversized card padding.
  */
 export function NoteCard({ event, compact, onReply, replyOpen, highlighted, className }: NoteCardProps) {
+  const client = useQueryClient();
   const { openApp } = useWindowManager();
   const { toast } = useToast();
   const hints = useRelayHints();
@@ -99,7 +102,10 @@ export function NoteCard({ event, compact, onReply, replyOpen, highlighted, clas
                 variant="ghost"
                 size="sm"
                 className="h-7 gap-1.5 px-2 text-xs text-muted-foreground"
-                onClick={() => openApp('notes', { id: event.id })}
+                onClick={() => {
+                  rememberPost(client, event);
+                  openApp('notes', { id: event.id });
+                }}
               >
                 <MessageSquare className="size-4" aria-hidden />
                 <span className="sr-only @xl:not-sr-only">Open thread</span>
@@ -116,7 +122,7 @@ export function NoteCard({ event, compact, onReply, replyOpen, highlighted, clas
             </Button>
             <ZapButton target={event} revealed={revealed} />
             <ReactionButton target={event} />
-            <BookmarkButton target={{ type: 'e', value: event.id }} />
+            <BookmarkButton target={{ type: 'e', value: event.id }} onSave={() => rememberPost(client, event)} />
             <ModerationMenu pubkey={event.pubkey} event={event} className="ml-auto" />
           </div>
         )}

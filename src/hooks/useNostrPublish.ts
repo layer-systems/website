@@ -1,8 +1,9 @@
 import { useNostr } from "@nostrify/react";
-import { useMutation, type UseMutationResult } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
 
 import { useCurrentUser } from "./useCurrentUser";
 import { useAppContext } from "./useAppContext";
+import { rememberPublished } from "@/lib/noteEvents";
 import { clientTags } from "@/lib/clientTags";
 import { getPow } from "@/lib/pow";
 import { minePowInWorker } from "@/lib/powMiner";
@@ -26,6 +27,7 @@ export function useNostrPublish(): UseMutationResult<
   Error,
   EventTemplate
 > {
+  const client = useQueryClient();
   const { nostr } = useNostr();
   const { user } = useCurrentUser();
   const { config } = useAppContext();
@@ -33,6 +35,10 @@ export function useNostrPublish(): UseMutationResult<
   return useMutation({
     mutationFn: async (t: EventTemplate) => {
       if (user) {
+        // NPool.event resolves without sending anything when there are no routes.
+        if (!config.relayMetadata.relays.some((relay) => relay.write)) {
+          throw new Error("Configure a write relay before publishing.");
+        }
         const tags = clientTags(t.kind, t.tags ?? [], config.publishClientTag !== false);
 
         let template = {
@@ -69,7 +75,7 @@ export function useNostrPublish(): UseMutationResult<
       console.error("Failed to publish event:", error);
     },
     onSuccess: (data) => {
-      console.log("Event published successfully:", data);
+      rememberPublished(client, data);
     },
   });
 }

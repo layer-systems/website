@@ -1,4 +1,6 @@
 import { Bell, BellRing, Heart, MessageCircle, Repeat2, Zap } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { rememberPost } from '@/lib/noteEvents';
 import { useState, type ComponentProps } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -172,9 +174,9 @@ function NotificationFeed({
 
       <div className="os-scroll min-h-0 flex-1 overflow-y-auto">
         {state.isLoading ? <LoadingNotifications /> : null}
-        {state.isError ? <NotificationError /> : null}
+        {state.isError && !state.notifications.length ? <NotificationError /> : null}
         {state.isSuccess && state.notifications.length === 0 ? <EmptyNotifications /> : null}
-        {state.isSuccess && state.notifications.map((notification) => (
+        {state.notifications.map((notification) => (
           <NotificationRow
             key={notification.event.id}
             notification={notification}
@@ -213,6 +215,7 @@ function NotificationRow({
   parentsLoading: boolean;
   onNavigate?: () => void;
 }) {
+  const client = useQueryClient();
   const { openApp } = useWindowManager();
   const { data } = useAuthor(notification.actor);
   const Icon = ICONS[notification.kind];
@@ -226,6 +229,8 @@ function NotificationRow({
   const parent = parentId ? parents?.get(parentId) : undefined;
 
   const openNotification = () => {
+    rememberPost(client, notification.event);
+    if (parent) rememberPost(client, parent);
     if (target) openApp('notes', target.highlight ? { id: target.id, highlight: target.highlight } : { id: target.id });
     else openApp('profile', { pubkey: notification.actor });
     onNavigate?.();

@@ -1,6 +1,8 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { useLiveEvents } from '@/hooks/useLiveEvents';
+import { keepKnownPost, rememberPost } from '@/lib/noteEvents';
 import { useNostr } from '@nostrify/react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ImagePlus, Images, Loader2, Search, X } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { AppBody, AppLayout, AppToolbar, EmptyState } from '@/components/os/AppChrome';
@@ -26,22 +28,16 @@ import type { AppProps } from '@/os/types';
 
 const PAGE_SIZE = 80;
 
-function usePictures({ authors, queryKey }: FeedScopeState, tag: string) {
-  const { nostr } = useNostr();
-  return useQuery<NostrEvent[]>({
-    queryKey: ['nostr', 'images', ...queryKey, tag],
-    // Unresolved or empty author lists have nothing to ask relays for.
-    enabled: authors === null || (authors?.length ?? 0) > 0,
-    queryFn: async ({ signal }) => {
-      const events = await nostr.query([{
-        kinds: [20],
-        ...(authors ? { authors } : {}),
-        ...(tag ? { '#t': [tag] } : {}),
-        limit: PAGE_SIZE,
-      }], { signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]) });
-      return events.filter(isPicturePost).sort((a, b) => b.created_at - a.created_at);
-    },
-    staleTime: 30_000,
+function usePictures({ authors }: FeedScopeState, tag: string) {
+  return useLiveEvents('images', {
+    filters: authors === null || authors?.length ? [{
+      kinds: [20],
+      authors: authors ?? undefined,
+      ...(tag ? { '#t': [tag] } : {}),
+      limit: PAGE_SIZE,
+    }] : [],
+    accept: isPicturePost,
+    limit: PAGE_SIZE,
   });
 }
 
@@ -57,6 +53,7 @@ function usePicture(id: string | undefined) {
       return events.find(isPicturePost) ?? null;
     },
     staleTime: 5 * 60_000,
+    structuralSharing: keepKnownPost,
   });
 }
 
@@ -130,7 +127,7 @@ function PictureFeed({ feedScope, tag, search, onTagChange, onSearchChange, onOp
         </Button>
       </AppToolbar>
       <AppBody className="app-canvas">
-        {user && <PictureComposer onPublished={() => query.refetch()} />}
+        {user && <PictureComposer />}
         <div className="flex min-h-10 items-center gap-2 px-3 pt-3">
           <Input aria-label="Filter by hashtag" value={tag} onChange={(event) => onTagChange(event.target.value.replace(/^#/, '').trim())} placeholder="Filter #tag" className="h-9 max-w-44 bg-card text-sm" />
           {tag && <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => onTagChange('')}><X className="size-3" aria-hidden /> Clear filter</Button>}
@@ -170,6 +167,7 @@ function useSeen<T extends Element>() {
 }
 
 export function PictureCard({ event, onOpen }: { event: NostrEvent; onOpen: (id: string) => void }) {
+  const client = useQueryClient();
   const images = pictureImages(event);
   const cover = images[0];
   const title = pictureTitle(event);
@@ -182,7 +180,7 @@ export function PictureCard({ event, onOpen }: { event: NostrEvent; onOpen: (id:
       <div className="px-4 py-3"><AuthorLine pubkey={event.pubkey} createdAt={event.created_at} size="sm" /></div>
       <button
         type="button"
-        onClick={() => onOpen(event.id)}
+        onClick={() => { rememberPost(client, event); onOpen(event.id); }}
         aria-label={`Open picture: ${title || cover.alt}`}
         className="group flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
@@ -270,7 +268,7 @@ function PictureDetail({ event, loading, onBack, onTagSelect }: {
   </AppBody></AppLayout>;
 }
 
-function PictureComposer({ onPublished }: { onPublished: () => void }) {
+function PictureComposer() {
   const upload = useUploadFile();
   const publish = useNostrPublish();
   const { toast } = useToast();
@@ -293,7 +291,7 @@ function PictureComposer({ onPublished }: { onPublished: () => void }) {
         .filter(([name, value]) => !['url', 'alt', 'm', 'x'].includes(name) && value)
         .map(([name, value]) => `${name} ${value}`)];
       await publish.mutateAsync({ kind: 20, content: description.trim(), tags: [['title', pictureTitle], ['alt', `Picture post: ${imageAlt}`], ['m', mediaType], ['x', hash], imeta] });
-      setFile(null); setDescription(''); setPictureTitle(''); setAlt(''); toast({ title: 'Picture published' }); onPublished();
+      setFile(null); setDescription(''); setPictureTitle(''); setAlt(''); toast({ title: 'Picture published' });
     } catch (error) { toast({ title: 'Could not publish picture', description: error instanceof Error ? error.message : 'Upload failed.', variant: 'destructive' }); }
   };
   return <div className="space-y-2 border-b border-border p-3">

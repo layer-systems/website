@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNostr } from '@nostrify/react';
-import { useQuery } from '@tanstack/react-query';
 import { FileText, Loader2, RotateCw } from 'lucide-react';
-import type { NostrEvent } from '@nostrify/nostrify';
+import { useLiveEvents } from '@/hooks/useLiveEvents';
 import { AppBody, AppLayout, AppToolbar, EmptyState } from '@/components/os/AppChrome';
 import { FeedScopeSelect } from '@/components/nostr/FeedScopeSelect';
 import { NoteCard } from '@/components/nostr/NoteCard';
@@ -13,53 +11,18 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { type FeedScopeState, useFeedScope } from '@/hooks/useFeedScope';
 import { useMutedPubkeys } from '@/hooks/useMuteList';
 import { useWindowManager } from '@/os/useWindowManager';
-import { isReply } from '@/lib/nostrUtils';
+import { isTimelineNote } from '@/lib/noteEvents';
 import type { AppProps } from '@/os/types';
 
 const PAGE_SIZE = 50;
 
-/**
- * A kind 1 event is only worth rendering if it has something to render. Relays
- * happily return blanks and oddities, so the feed validates before it draws.
- * Replies (NIP-10 `e` tags) are excluded too: without their parent for
- * context they read as indistinguishable, orphaned root posts — open the
- * thread from the Note app instead.
- */
-function isRenderableNote(event: NostrEvent): boolean {
-  return (
-    event.kind === 1 &&
-    typeof event.content === 'string' &&
-    event.content.trim().length > 0 &&
-    !isReply(event)
-  );
-}
-
-function useFeed({ authors, queryKey }: FeedScopeState, live: boolean) {
-  const { nostr } = useNostr();
-
-  return useQuery<NostrEvent[]>({
-    queryKey: ['nostr', 'feed', ...queryKey],
-    // Unresolved or empty author lists have nothing to ask relays for.
-    enabled: authors === null || (authors?.length ?? 0) > 0,
-    queryFn: async ({ signal }) => {
-      const filter = authors
-        ? { kinds: [1], authors, limit: PAGE_SIZE }
-        : { kinds: [1], limit: PAGE_SIZE };
-
-      const request = AbortSignal.any([signal, AbortSignal.timeout(6000)]);
-      const events = await nostr.query([filter], { signal: request });
-      // NPool can resolve with partial results on abort. Keep the last
-      // successful page in the query cache until a refresh completes.
-      request.throwIfAborted();
-
-      return events
-        .filter(isRenderableNote)
-        .sort((a, b) => b.created_at - a.created_at);
-    },
-    staleTime: 30_000,
-    refetchInterval: live ? 30_000 : false,
-    refetchOnWindowFocus: live,
-    refetchOnReconnect: live ? 'always' : false,
+function useFeed({ authors }: FeedScopeState, live: boolean) {
+  return useLiveEvents('feed', {
+    filters: authors === null || authors?.length
+      ? [{ kinds: [1], authors: authors ?? undefined, limit: PAGE_SIZE * 2 }] : [],
+    accept: isTimelineNote,
+    limit: PAGE_SIZE,
+    live,
   });
 }
 
@@ -121,7 +84,7 @@ export default function FeedApp({ setTitle, windowId }: AppProps) {
         {query.isPaused && (
           <p role="status" className="bg-muted px-4 py-2 text-sm">Offline. Feed updates will resume when you reconnect.</p>
         )}
-        {user && <Composer onPublished={() => query.refetch()} />}
+        {user && <Composer />}
 
         {feedScope.followsError ? (
           <EmptyState
@@ -141,6 +104,8 @@ export default function FeedApp({ setTitle, windowId }: AppProps) {
           />
         ) : isLoading ? (
           <FeedSkeleton />
+        ) : query.isError ? (
+          <EmptyState title="Couldn’t load notes" action={<Button onClick={query.refetch}>Try again</Button>} />
         ) : allMuted ? (
           <EmptyState
             title="Nothing to show"

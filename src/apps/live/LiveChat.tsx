@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { useNostr } from '@nostrify/react';
-import { useQuery } from '@tanstack/react-query';
+import { useLiveEvents } from '@/hooks/useLiveEvents';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Loader2, Send } from 'lucide-react';
-import type { NostrEvent } from '@nostrify/nostrify';
 import { AppBody, EmptyState } from '@/components/os/AppChrome';
 import { AuthorLine } from '@/components/nostr/AuthorLine';
 import { NoteContent } from '@/components/nostr/NoteContent';
@@ -15,20 +14,10 @@ import { useToast } from '@/hooks/useToast';
 const LIVE_CHAT_KIND = 1311;
 
 function useLiveChat(address: string) {
-  const { nostr } = useNostr();
-
-  return useQuery<NostrEvent[]>({
-    queryKey: ['nostr', 'live-chat', address],
-    queryFn: async ({ signal }) => {
-      const events = await nostr.query([{ kinds: [LIVE_CHAT_KIND], '#a': [address], limit: 200 }], {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
-      });
-      return events
-        .filter((event) => event.content.trim().length > 0)
-        .sort((a, b) => a.created_at - b.created_at);
-    },
-    staleTime: 5_000,
-    refetchInterval: 15_000,
+  return useLiveEvents('live-chat', {
+    filters: [{ kinds: [LIVE_CHAT_KIND], '#a': [address], limit: 200 }],
+    accept: (event) => Boolean(event.content.trim()),
+    limit: 200,
   });
 }
 
@@ -43,11 +32,10 @@ export function LiveChat({ address }: { address: string }) {
   const trimmed = message.trim();
 
   const send = async () => {
-    if (!trimmed) return;
+    if (!trimmed || publish.isPending) return;
     try {
       await publish.mutateAsync({ kind: LIVE_CHAT_KIND, content: trimmed, tags: [['a', address]] });
       setMessage('');
-      chat.refetch();
     } catch (error) {
       toast({
         title: 'Could not send',
@@ -62,7 +50,7 @@ export function LiveChat({ address }: { address: string }) {
       <AppBody>
         {chat.data && chat.data.length > 0 ? (
           <ul className="divide-y divide-border">
-            {chat.data.map((event) => (
+            {chat.data.toReversed().map((event) => (
               <li key={event.id} className="px-4 py-2.5">
                 <AuthorLine pubkey={event.pubkey} createdAt={event.created_at} size="sm" />
                 <div className="mt-1 pl-9">
@@ -71,6 +59,10 @@ export function LiveChat({ address }: { address: string }) {
               </li>
             ))}
           </ul>
+        ) : chat.isPending ? (
+          <Skeleton className="m-4 h-10 w-3/4" />
+        ) : chat.isError ? (
+          <EmptyState title="Couldn’t load chat" action={<Button onClick={chat.refetch}>Try again</Button>} />
         ) : (
           <EmptyState title="No chat messages yet" hint={user ? 'Say hello.' : undefined} />
         )}

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNostr } from '@nostrify/react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLiveEvents, useReadRelays } from '@/hooks/useLiveEvents';
+import { keepKnownPost, mergeEvents } from '@/lib/noteEvents';
 import { Loader2 } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { AppBody, AppLayout, AppToolbar, EmptyState } from '@/components/os/AppChrome';
@@ -25,6 +27,8 @@ import {
   decodeRelayHints,
   encodeRelayHints,
   displayName,
+  replyReference,
+  rootReference,
   threadReplies,
   threadRootId,
   type ReplyNode,
@@ -39,16 +43,17 @@ function useNote(id: string | undefined, relays: string[] | undefined) {
   const { nostr } = useNostr();
 
   return useQuery<NostrEvent | null>({
-    queryKey: ['nostr', 'note', id ?? '', relays?.join(',') ?? ''],
+    queryKey: ['nostr', 'note', id ?? ''],
     enabled: Boolean(id),
     queryFn: async ({ signal }) => {
       const [event] = await nostr.query([{ ids: [id!] }], {
         signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
         relays,
       });
-      return event ?? null;
+      return event?.id === id ? event : null;
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: (query) => query.state.data ? 5 * 60_000 : 0,
+    structuralSharing: keepKnownPost,
   });
 }
 
@@ -62,44 +67,54 @@ const MAX_ANCESTOR_LOOKUPS = 8;
  * that tag only the opened note are included too, and ancestors the root
  * query did not return are fetched one by one up the chain.
  */
-function useThread(opened: NostrEvent | undefined, relays: string[] | undefined) {
+function useThread(opened: NostrEvent | undefined, relays: string[], highlightId?: string) {
   const { nostr } = useNostr();
-  const rootId = opened ? threadRootId(opened) : undefined;
+  const client = useQueryClient();
+  const rootId = opened && threadRootId(opened);
+  const ids = opened && rootId ? [...new Set([rootId, opened.id])] : [];
+  const thread = useLiveEvents('thread', {
+    filters: ids.length ? [{ kinds: [1], '#e': ids, limit: 500 }] : [],
+    hints: relays,
+    // A relay's #e filter also matches citations and unrelated mentions.
+    accept: (event) => Boolean(event.content.trim())
+      && (ids.includes(rootReference(event) ?? '') || ids.includes(replyReference(event) ?? '')),
+  });
 
-  return useQuery<NostrEvent[]>({
-    queryKey: ['nostr', 'thread', rootId ?? '', opened?.id ?? '', relays?.join(',') ?? ''],
-    enabled: Boolean(opened && rootId),
+  // Only chase missing ancestors after history starts arriving. A live batch
+  // must never replace the opened note or the chain above it.
+  const parents = useQuery<NostrEvent[]>({
+    queryKey: ['nostr', 'ancestors', opened?.id, relays],
+    enabled: Boolean(opened && rootId !== opened.id && !thread.isPending),
     queryFn: async ({ signal }) => {
       if (!opened || !rootId) return [];
-      const opts = { signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]), relays };
-      const isRoot = rootId === opened.id;
-
-      const events = new Map<string, NostrEvent>([[opened.id, opened]]);
-      const found = await nostr.query(
-        [
-          { kinds: [1], '#e': isRoot ? [rootId] : [rootId, opened.id], limit: 500 },
-          ...(isRoot ? [] : [{ ids: [rootId] }]),
-        ],
-        opts,
-      );
-      for (const event of found) events.set(event.id, event);
-
-      // Ancestors that do not tag the root (or never reached these relays)
-      // are fetched by id, one hop at a time.
+      const events = new Map((thread.data ?? []).map((event) => [event.id, event]));
+      const found: NostrEvent[] = [];
+      const request = AbortSignal.any([signal, AbortSignal.timeout(6000)]);
       const tried = new Set<string>();
-      for (let round = 0; round < MAX_ANCESTOR_LOOKUPS; round += 1) {
+      for (let round = 0; round < MAX_ANCESTOR_LOOKUPS; round++) {
         const { missing } = ancestorChain(opened, events.values());
-        if (!missing || tried.has(missing)) break;
-        tried.add(missing);
-        const [parent] = await nostr.query([{ ids: [missing] }], opts);
-        if (!parent) break;
-        events.set(parent.id, parent);
+        const id = !events.has(rootId) && !tried.has(rootId) ? rootId : missing;
+        if (!id || tried.has(id) || request.aborted) break;
+        tried.add(id);
+        const cached = client.getQueryData<NostrEvent>(['nostr', 'note', id]);
+        const parent = cached ?? (await nostr.query([{ ids: [id] }], { signal: request, relays }))[0];
+        if (parent?.id !== id) continue;
+        events.set(id, parent);
+        found.push(parent);
       }
-
-      return [...events.values()].sort((a, b) => a.created_at - b.created_at);
+      return found;
     },
+    structuralSharing: (old, next) => mergeEvents(old as NostrEvent[] | undefined, next as NostrEvent[]),
     staleTime: 30_000,
   });
+  const data = useMemo(() => {
+    if (!opened) return [];
+    const known = [opened, ...(parents.data ?? [])];
+    const highlighted = highlightId && client.getQueryData<NostrEvent>(['nostr', 'note', highlightId]);
+    if (highlighted && replyReference(highlighted) === opened.id) known.push(highlighted);
+    return mergeEvents(thread.data, known);
+  }, [client, highlightId, opened, thread.data, parents.data]);
+  return { ...thread, data, isFetching: thread.isFetching || parents.isFetching };
 }
 
 /** Number of notes in a reply tree, nested replies included. */
@@ -107,14 +122,19 @@ function countNodes(nodes: ReplyNode[]): number {
   return nodes.reduce((total, node) => total + 1 + countNodes(node.children), 0);
 }
 
-export default function NotesApp({ params, setTitle, setParams }: AppProps) {
+export default function NotesApp(props: AppProps) {
+  return <NoteView key={props.params.id} {...props} />;
+}
+
+function NoteView({ params, setTitle, setParams }: AppProps) {
   const { user } = useCurrentUser();
   const id = params.id;
   // A reply to scroll to and mark, e.g. when opened from a reply notification.
   const highlightId = params.highlight;
-  const relays = decodeRelayHints(params.relays);
+  const hints = decodeRelayHints(params.relays);
+  const relays = useReadRelays(hints);
   const note = useNote(id, relays);
-  const thread = useThread(note.data?.kind === 1 ? note.data : undefined, relays);
+  const thread = useThread(note.data?.kind === 1 ? note.data : undefined, relays, highlightId);
   const author = useAuthor(note.data?.pubkey);
   // The reply the inline composer is attached to, if any (otherwise the root).
   const [replyTarget, setReplyTarget] = useState<NostrEvent | null>(null);
@@ -126,13 +146,13 @@ export default function NotesApp({ params, setTitle, setParams }: AppProps) {
   const rootId = opened ? threadRootId(opened) : undefined;
   // The opened note may itself be a reply: show the conversation above it.
   const ancestors = useMemo(
-    () => (opened && thread.data ? ancestorChain(opened, thread.data) : undefined),
+    () => (opened ? ancestorChain(opened, thread.data) : undefined),
     [opened, thread.data],
   );
   // Replies that could not be placed under their NIP-10 parent still render,
   // but apart from the thread so a broken chain never looks like a real one.
   const { replies: wellPlaced, orphaned } = useMemo(() => {
-    if (!opened || !rootId || !thread.data) return { replies: [], orphaned: [] };
+    if (!opened || !rootId) return { replies: [], orphaned: [] };
     const replies = thread.data.filter(
       (event) => event.kind === 1 && event.content.trim().length > 0,
     );
@@ -190,14 +210,14 @@ export default function NotesApp({ params, setTitle, setParams }: AppProps) {
     // hand voting to the Polls app.
     return <AppLayout><AppBody>
       <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">This event is a poll. Open it to vote and see results.</p>
-      <PollCard event={event} relays={relays} />
+      <PollCard event={event} relays={hints} />
     </AppBody></AppLayout>;
   }
   if (event.kind !== 1) {
     return <AppLayout><AppBody>
       <div className="space-y-3 p-4">
         <p className="text-sm text-muted-foreground">Event kind {event.kind} — Notes only supports kind 1 threads.</p>
-        {event.kind === PODCAST_EPISODE_KIND && <OpenInPodcasts event={event} relays={relays} />}
+        {event.kind === PODCAST_EPISODE_KIND && <OpenInPodcasts event={event} relays={hints} />}
         <AuthorLine pubkey={event.pubkey} createdAt={event.created_at} />
         <p className="whitespace-pre-wrap break-words">{event.content}</p>
       </div>
@@ -215,10 +235,7 @@ export default function NotesApp({ params, setTitle, setParams }: AppProps) {
         key={replyTarget?.id ?? 'root'}
         replyTags={replyTags}
         placeholder={replyTarget ? 'Reply to this note…' : 'Write a reply…'}
-        onPublished={() => {
-          setReplyTarget(null);
-          thread.refetch();
-        }}
+        onPublished={() => setReplyTarget(null)}
       />
     </div>
   ) : null;
@@ -271,7 +288,7 @@ export default function NotesApp({ params, setTitle, setParams }: AppProps) {
             <PowBadge event={event} />
             <ZapButton target={event} className="h-6" />
             <ReactionButton target={event} className="h-6" />
-            <NoteRelaysDialog id={event.id} hints={relays} />
+            <NoteRelaysDialog id={event.id} hints={hints} />
           </div>
         </div>
 
@@ -291,6 +308,10 @@ export default function NotesApp({ params, setTitle, setParams }: AppProps) {
               />
             ))}
           </div>
+        ) : thread.isPending ? (
+          <Skeleton className="m-4 h-12 w-3/4" />
+        ) : thread.isError ? (
+          <EmptyState title="Couldn’t load replies" action={<Button onClick={thread.refetch}>Try again</Button>} />
         ) : orphaned.length === 0 ? (
           <EmptyState title="No replies yet" hint={user ? 'Be the first to answer.' : undefined} />
         ) : null}

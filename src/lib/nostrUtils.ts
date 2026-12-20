@@ -205,7 +205,7 @@ export function buildReplyTree(rootId: string, events: NostrEvent[]): ReplyNode[
     nodeFor(parentEvent).children.push(child);
   };
 
-  const sorted = [...unique.values()].sort((a, b) => a.created_at - b.created_at);
+  const sorted = [...unique.values()].sort((a, b) => a.created_at - b.created_at || a.id.localeCompare(b.id));
 
   for (const event of sorted) {
     const node = nodeFor(event);
@@ -242,7 +242,7 @@ export function buildReplyTree(rootId: string, events: NostrEvent[]): ReplyNode[
 
   // Children arrived in created_at order; only cycles can attach late.
   const sortChildren = (list: ReplyNode[]) => {
-    list.sort((a, b) => a.event.created_at - b.event.created_at);
+    list.sort((a, b) => a.event.created_at - b.event.created_at || a.event.id.localeCompare(b.event.id));
     for (const child of list) sortChildren(child.children);
   };
   sortChildren(roots);
