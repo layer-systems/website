@@ -14,6 +14,19 @@ export default defineConfig(() => ({
     react(),
     tailwindcss(),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Cache the shared runtimes independently of app and shell changes.
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /node_modules\/(react|react-dom|scheduler)\// },
+            { name: "nostr", test: /node_modules\/(@nostrify|@noble|@scure|nostr-tools)\// },
+          ],
+        },
+      },
+    },
+  },
   test: {
     globals: true,
     environment: 'jsdom',
@@ -24,9 +37,6 @@ export default defineConfig(() => ({
       '**/{vite,eslint}.config.*',
       '.agents/**',
     ],
-    onConsoleLog(log) {
-      return !log.includes("React Router Future Flag Warning");
-    },
     env: {
       DEBUG_PRINT_LIMIT: '0', // Suppress DOM output that exceeds AI context windows
     },

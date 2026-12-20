@@ -4,6 +4,7 @@ import { getEventHash, verifyEvent } from 'nostr-tools';
 import { NostrContext } from '@nostrify/react';
 import { NUser, useNostrLogin } from '@nostrify/react/login';
 import { useQueryClient } from '@tanstack/react-query';
+import { Nip07Signer } from '@/lib/Nip07Signer';
 import { isExpired } from '@/lib/nostrUtils';
 import { useAppContext } from '@/hooks/useAppContext';
 
@@ -109,7 +110,7 @@ const NostrProvider: React.FC<NostrProviderProps> = (props) => {
         case 'bunker':
           return NUser.fromBunkerLogin(currentLogin, pool).signer;
         case 'extension':
-          return NUser.fromExtensionLogin(currentLogin).signer;
+          return new Nip07Signer({ pubkey: currentLogin.pubkey });
         default:
           return undefined;
       }
