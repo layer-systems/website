@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNostr } from '@nostrify/react';
 import type { NostrEvent } from '@nostrify/nostrify';
-import { isReply } from '@/lib/nostrUtils';
+import { newestFirst } from '@/lib/noteEvents';
+import { isExpired, isReply } from '@/lib/nostrUtils';
 import { notificationParentId } from '@/lib/notifications';
 import { validateZapReceipt, ZAP_RECEIPT_KIND } from '@/lib/zapReceipts';
 import { useCurrentUser } from './useCurrentUser';
@@ -99,11 +100,20 @@ export function useNotifications() {
         return { event, kind: notificationKind(event), actor: event.pubkey };
       }));
 
-      return notifications
-        .filter((notification): notification is Notification => Boolean(notification) && notification!.actor !== user.pubkey)
-        .sort((left, right) => right.event.created_at - left.event.created_at);
+      return notifications.filter((notification): notification is Notification =>
+        notification !== null && notification.actor !== user.pubkey);
+    },
+    structuralSharing: (old, next) => {
+      // Keep replies and mentions through partial refreshes. Receipts must
+      // still pass validation against the current payment provider.
+      const retained = ((old as Notification[] | undefined) ?? [])
+        .filter(({ event }) => event.kind === 1 && !isExpired(event));
+      const byId = new Map([...retained, ...next as Notification[]].map((item) => [item.event.id, item]));
+      return [...byId.values()].sort((a, b) => newestFirst(a.event, b.event)).slice(0, 100);
     },
     staleTime: 30_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 }
 

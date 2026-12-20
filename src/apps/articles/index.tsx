@@ -166,7 +166,7 @@ export default function ArticlesApp({ params, setTitle, setParams }: AppProps) {
       <Skeleton className="h-4 w-4/5" />
     </div>
   ) : article.data ? (
-    <ArticleView event={article.data} />
+    <ArticleView event={article.data} relays={decodeRelayHints(params.relays)} />
   ) : (
     <EmptyState title="Article not found" hint="None of your relays returned this article." />
   );
@@ -375,7 +375,7 @@ function ArticleListItem({
   );
 }
 
-function ArticleView({ event }: { event: NostrEvent }) {
+function ArticleView({ event, relays }: { event: NostrEvent; relays?: string[] }) {
   const title = tagValue(event, 'title') ?? tagValue(event, 'd') ?? 'Untitled';
   const summary = tagValue(event, 'summary');
   const image = sanitizeUrl(tagValue(event, 'image'));
@@ -411,7 +411,7 @@ function ArticleView({ event }: { event: NostrEvent }) {
           <Markdown>{event.content}</Markdown>
         </div>
       </HighlightLayer>
-      <EventComments key={event.id} event={event} />
+      <EventComments key={event.id} event={event} relays={relays} />
     </article>
   );
 }

@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
-import { useNostr } from '@nostrify/react';
-import { useQuery } from '@tanstack/react-query';
 import { Check, Copy, Globe, ListChecks } from 'lucide-react';
-import type { NostrEvent } from '@nostrify/nostrify';
+import { useLiveEvents } from '@/hooks/useLiveEvents';
+import { isTimelineNote } from '@/lib/noteEvents';
 import { AppBody, AppLayout, AppToolbar, EmptyState } from '@/components/os/AppChrome';
 import { ModerationMenu } from '@/components/nostr/ModerationMenu';
 import { NoteCard } from '@/components/nostr/NoteCard';
@@ -19,7 +18,7 @@ import { useNip05 } from '@/hooks/useNip05';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useToast } from '@/hooks/useToast';
 import { useWindowManager } from '@/os/useWindowManager';
-import { decodeRelayHints, displayName, isReply, npubOf, sanitizeUrl } from '@/lib/nostrUtils';
+import { decodeRelayHints, displayName, npubOf, sanitizeUrl } from '@/lib/nostrUtils';
 import type { AppProps } from '@/os/types';
 
 /**
@@ -28,21 +27,11 @@ import type { AppProps } from '@/os/types';
  * root post rather than what it is.
  */
 function useAuthorNotes(pubkey: string | undefined, relays: string[] | undefined, kind: 1 | 20 = 1) {
-  const { nostr } = useNostr();
-
-  return useQuery<NostrEvent[]>({
-    queryKey: ['nostr', 'author-notes', pubkey ?? '', relays?.join(',') ?? '', kind],
-    enabled: Boolean(pubkey),
-    queryFn: async ({ signal }) => {
-      const events = await nostr.query(
-        [{ kinds: [kind], authors: [pubkey!], limit: 40 }],
-        { signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]), relays },
-      );
-      return events
-        .filter((event) => kind === 20 ? isPicturePost(event) : event.content.trim().length > 0 && !isReply(event))
-        .sort((a, b) => b.created_at - a.created_at);
-    },
-    staleTime: 60_000,
+  return useLiveEvents('author-notes', {
+    filters: pubkey ? [{ kinds: [kind], authors: [pubkey], limit: kind === 1 ? 80 : 40 }] : [],
+    hints: relays,
+    accept: kind === 20 ? isPicturePost : isTimelineNote,
+    limit: 40,
   });
 }
 
@@ -142,6 +131,8 @@ export default function ProfileApp({ params, setTitle }: AppProps) {
               <Skeleton className="h-4 w-full" />
               <Skeleton className="h-4 w-2/3" />
             </div>
+          ) : notes.isError ? (
+            <EmptyState title="Couldn’t load notes" action={<Button onClick={notes.refetch}>Try again</Button>} />
           ) : notes.data && notes.data.length > 0 ? (
             notes.data.map((event) => <NoteCard key={event.id} event={event} />)
           ) : (

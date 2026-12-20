@@ -6,7 +6,7 @@ import { isBookmarked, useBookmarkedTargets, useToggleBookmark, type BookmarkTar
 import { cn } from '@/lib/utils';
 
 /** Toggles `target` in and out of the signed-in user's NIP-51 bookmark list. */
-export function BookmarkButton({ target, className }: { target: BookmarkTarget; className?: string }) {
+export function BookmarkButton({ target, className, onSave }: { target: BookmarkTarget; className?: string; onSave?: () => void }) {
   const { user } = useCurrentUser();
   const targets = useBookmarkedTargets();
   const toggle = useToggleBookmark();
@@ -18,6 +18,7 @@ export function BookmarkButton({ target, className }: { target: BookmarkTarget; 
 
   const handleClick = async () => {
     try {
+      if (!bookmarked) onSave?.();
       await toggle.mutateAsync(target);
     } catch (error) {
       toast({
