@@ -3,25 +3,10 @@ import { Button } from '@/components/ui/button.tsx';
 import AuthDialog from './AuthDialog';
 import { QuickLoginDialog } from './QuickLoginDialog';
 import { useLoggedInAccounts } from '@/hooks/useLoggedInAccounts';
+import { useLoginActions } from '@/hooks/useLoginActions';
+import { getNip07Provider, hasConnect } from '@/lib/nip07';
 import { AccountSwitcher } from './AccountSwitcher';
 import { cn } from '@/lib/utils';
-
-/** Minimal shape of the NIP-07 provider injected at `window.nostr`. */
-interface Nip07Provider {
-  getPublicKey(): Promise<string>;
-}
-
-function getNip07Provider(): Nip07Provider | undefined {
-  if (typeof window === 'undefined' || !('nostr' in window)) return undefined;
-  const provider = (window as { nostr?: unknown }).nostr;
-  if (
-    provider &&
-    typeof (provider as Nip07Provider).getPublicKey === 'function'
-  ) {
-    return provider as Nip07Provider;
-  }
-  return undefined;
-}
 
 export interface LoginAreaProps {
   className?: string;
@@ -34,9 +19,22 @@ export function LoginArea({ className, compact }: LoginAreaProps) {
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [quickLoginPubkey, setQuickLoginPubkey] = useState<string | null>(null);
 
+  const login = useLoginActions();
+
+  // An extension that can give the site an account (connect) is asked for one
+  // straight away, since it shows the account itself. Otherwise one that
+  // exposes a pubkey gets the one-tap "Welcome back" dialog. Either way a
+  // refusal falls through to the full dialog.
   const handleJoin = async () => {
     const provider = getNip07Provider();
-    if (provider) {
+    if (hasConnect(provider)) {
+      try {
+        await login.extension();
+        return;
+      } catch {
+        // Declined or errored — fall through to the full dialog.
+      }
+    } else if (provider) {
       try {
         const pubkey = await provider.getPublicKey();
         if (pubkey) {

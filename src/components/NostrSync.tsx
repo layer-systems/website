@@ -1,5 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNostrLogin } from '@nostrify/react/login';
+import { getNip07Provider, hasDisconnect } from '@/lib/nip07';
 import { useNostr } from '@nostrify/react';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useAppContext } from '@/hooks/useAppContext';
@@ -20,6 +22,23 @@ export function NostrSync() {
   const queryClient = useQueryClient();
   const { user } = useCurrentUser();
   const { config, updateConfig } = useAppContext();
+
+  const { logins } = useNostrLogin();
+  const extensionLogins = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const current = new Set(
+      logins.filter((login) => login.type === 'extension').map((login) => login.pubkey),
+    );
+    const provider = getNip07Provider();
+    for (const pubkey of extensionLogins.current) {
+      if (current.has(pubkey) || !hasDisconnect(provider)) continue;
+      provider.disconnect(pubkey).catch((error: unknown) => {
+        console.warn("The extension didn't take the account back:", error);
+      });
+    }
+    extensionLogins.current = current;
+  }, [logins]);
 
   const relayListSync = useRelayListSync();
   const syncedEvent = relayListSync.data?.event;

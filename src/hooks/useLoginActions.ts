@@ -8,6 +8,7 @@ import {
 } from '@nostrify/react/login';
 import { useAppContext } from '@/hooks/useAppContext';
 import { APP_RELAYS } from '@/lib/appRelays';
+import { getNip07Provider, hasConnect } from '@/lib/nip07';
 
 // NOTE: This file should not be edited except for adding new login methods.
 
@@ -40,8 +41,21 @@ export function useLoginActions() {
       const login = await NLogin.fromBunker(uri, nostr);
       addAndActivate(login);
     },
-    // Login with a NIP-07 browser extension
+    // Login with a NIP-07 browser extension. One that can give the site an
+    // account of the user's choosing (connect) is asked for one; the
+    // extension shows the account itself.
     async extension(): Promise<void> {
+      const provider = getNip07Provider();
+      if (hasConnect(provider)) {
+        const signer = await provider.connect();
+        const answer: unknown = await signer.getPublicKey();
+        const pubkey = typeof answer === 'string' ? answer.toLowerCase() : '';
+        if (!/^[0-9a-f]{64}$/.test(pubkey)) {
+          throw new Error('The extension returned an invalid public key');
+        }
+        addAndActivate(new NLogin('extension', pubkey, null));
+        return;
+      }
       const login = await NLogin.fromExtension();
       addAndActivate(login);
     },
