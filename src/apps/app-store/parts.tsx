@@ -58,7 +58,7 @@ export function StorePill({
       onClick={onClick}
       aria-label={label}
       className={cn(
-        'inline-flex h-8 min-w-[4.5rem] shrink-0 items-center justify-center rounded-full px-4 text-xs font-bold uppercase tracking-wide transition-colors',
+        'inline-flex h-10 min-w-[4.5rem] shrink-0 items-center justify-center rounded-full px-4 text-xs font-bold uppercase tracking-wide transition-colors',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95 motion-safe:transition-transform',
         variant === 'solid'
           ? 'bg-primary text-primary-foreground hover:bg-primary/90'
@@ -92,7 +92,7 @@ export function StoreRow({
       >
         <AppIcon app={app} className="motion-safe:transition-transform group-hover:scale-[1.03]" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-semibold leading-tight group-hover:underline group-hover:underline-offset-2">
+          <span className="block text-base font-semibold leading-tight wrap-anywhere group-hover:underline group-hover:underline-offset-2">
             {app.title}
           </span>
           <span className="mt-0.5 line-clamp-2 text-sm leading-snug text-muted-foreground">

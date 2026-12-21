@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNostr } from '@nostrify/react';
 import { mergeEvents } from '@/lib/noteEvents';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -122,7 +122,9 @@ function useSearch(input: SearchInput) {
 
 export default function SearchApp({ setTitle }: AppProps) {
   const [term, setTerm] = useState('');
-  const [submitted, setSubmitted] = useState<SearchInput>({ type: 'empty' });
+  const [submittedTerm, setSubmittedTerm] = useState('');
+  const submitted = useMemo(() => parseSearchInput(submittedTerm), [submittedTerm]);
+  const field = useRef<HTMLInputElement>(null);
   const results = useSearch(submitted);
 
   useEffect(() => setTitle('Search'), [setTitle]);
@@ -131,7 +133,7 @@ export default function SearchApp({ setTitle }: AppProps) {
     event.preventDefault();
     const input = parseSearchInput(term);
     if (input.type !== 'empty' && JSON.stringify(input) === JSON.stringify(submitted)) void results.refetch();
-    else setSubmitted(input);
+    setSubmittedTerm(term.trim());
   };
 
   return (
@@ -139,19 +141,28 @@ export default function SearchApp({ setTitle }: AppProps) {
       <AppToolbar className="py-3">
         <form className="flex w-full gap-2" onSubmit={submit}>
           <Input
+            ref={field}
+            type="search"
+            enterKeyHint="search"
             aria-label="Search Nostr"
             value={term}
-            onChange={(event) => setTerm(event.target.value)}
+            onChange={(event) => {
+              setTerm(event.target.value);
+              if (!event.target.value.trim()) setSubmittedTerm('');
+            }}
             placeholder="Notes, people or #hashtags"
             className="h-10 min-w-0 rounded-xl bg-muted/50 md:text-base"
           />
-          <Button type="submit" size="sm" className="h-10 gap-1.5" disabled={!term.trim()}>
-            <Search className="size-3.5" aria-hidden />
+          <Button type="submit" size="sm" className="h-10 gap-1.5" disabled={!term.trim() || (results.isFetching && term.trim() === submittedTerm)}>
+            {results.isFetching ? <Loader2 className="motion-safe:animate-spin" aria-hidden /> : <Search aria-hidden />}
             Search
           </Button>
         </form>
+        {submittedTerm && term.trim() !== submittedTerm && (
+          <p role="status" className="min-w-0 truncate text-sm text-muted-foreground">Last search was “{submittedTerm}”</p>
+        )}
       </AppToolbar>
-      <AppBody>
+      <AppBody key={submittedTerm}>
         {submitted.type === 'empty' ? (
           <EmptyState
             title="Search the Nostr network"
@@ -166,7 +177,7 @@ export default function SearchApp({ setTitle }: AppProps) {
                     onClick={() => {
                       const hashtag = '#' + topic;
                       setTerm(hashtag);
-                      setSubmitted(parseSearchInput(hashtag));
+                      setSubmittedTerm(hashtag);
                     }}
                   >
                     #{topic}
@@ -175,12 +186,26 @@ export default function SearchApp({ setTitle }: AppProps) {
               </div>
             }
           />
+        ) : results.isPaused && !results.data ? (
+          <EmptyState title="You’re offline" hint="Search will resume when you reconnect." />
         ) : results.isLoading ? (
           <SearchSkeleton />
         ) : results.isError && !results.data ? (
           <EmptyState title="Search unavailable" hint="Your relays could not complete this search. Try again in a moment." action={<Button size="sm" variant="outline" onClick={() => results.refetch()}>Try again</Button>} />
         ) : (results.data?.notes.length ?? 0) + (results.data?.profiles.length ?? 0) === 0 ? (
-          <EmptyState title="No results found" hint="Try a broader phrase, another relay, or check the spelling of the identifier." />
+          <EmptyState
+            title="No results found"
+            hint="Try a broader phrase or check the spelling of the identifier."
+            action={
+              <Button variant="outline" onClick={() => {
+                setTerm('');
+                setSubmittedTerm('');
+                field.current?.focus();
+              }}>
+                Clear search
+              </Button>
+            }
+          />
         ) : (
           <>
             {results.data && results.data.profiles.length > 0 && (
@@ -224,5 +249,5 @@ function ProfileResult({ event }: { event: NostrEvent }) {
 }
 
 function SearchSkeleton() {
-  return <div className="space-y-3 p-4"><Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Searching" />{Array.from({ length: 4 }).map((_, index) => <div key={index} className="space-y-2"><Skeleton className="h-3.5 w-28" /><Skeleton className="h-4 w-full" /></div>)}</div>;
+  return <div className="space-y-3 p-4" role="status"><span className="sr-only">Searching…</span>{Array.from({ length: 4 }).map((_, index) => <div key={index} className="space-y-2"><Skeleton className="h-3.5 w-28" /><Skeleton className="h-4 w-full" /></div>)}</div>;
 }

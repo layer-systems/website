@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 
 /**
  * Fired on `window` whenever `useLocalStorage` writes a key, so every
@@ -12,7 +12,6 @@ const LOCAL_STORAGE_EVENT = 'app:local-storage';
 
 interface LocalStorageEventDetail {
   key: string;
-  value: string;
 }
 
 /**
@@ -29,74 +28,57 @@ export function useLocalStorage<T>(
   const serialize = serializer?.serialize || JSON.stringify;
   const deserialize = serializer?.deserialize || JSON.parse;
 
-  const readValue = () => {
+  // Keep the initial fallback stable even when callers pass an object literal.
+  const [fallback, setFallback] = useState({ key, value: defaultValue });
+  if (fallback.key !== key) setFallback({ key, value: defaultValue });
+
+  const subscribe = useCallback((notify: () => void) => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === key || event.key === null) notify();
+    };
+    const onLocal = (event: Event) => {
+      if ((event as CustomEvent<LocalStorageEventDetail>).detail?.key === key) notify();
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener(LOCAL_STORAGE_EVENT, onLocal);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(LOCAL_STORAGE_EVENT, onLocal);
+    };
+  }, [key]);
+
+  // Read a primitive snapshot so React can detect writes missed while a
+  // mobile window was hidden and its subscriptions were disconnected.
+  const snapshot = useCallback(() => {
     try {
-      const item = localStorage.getItem(key);
-      return item ? deserialize(item) : defaultValue;
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }, [key]);
+  const raw = useSyncExternalStore(subscribe, snapshot);
+  const parse = useCallback((item: string | null): T => {
+    try {
+      return item ? deserialize(item) : fallback.value;
     } catch (error) {
       console.warn(`Failed to load ${key} from localStorage:`, error);
-      return defaultValue;
+      return fallback.value;
     }
-  };
-
-  const [state, setState] = useState<T>(readValue);
-  const [storageKey, setStorageKey] = useState(key);
-  if (storageKey !== key) {
-    setStorageKey(key);
-    setState(readValue());
-  }
+  }, [key, deserialize, fallback]);
+  const state = useMemo(() => parse(raw), [parse, raw]);
 
   const setValue = useCallback(
     (value: T | ((prev: T) => T)) => {
-      setState((prev) => {
-        try {
-          const valueToStore = value instanceof Function ? value(prev) : value;
-          const serialized = serialize(valueToStore);
-          localStorage.setItem(key, serialized);
-          window.dispatchEvent(
-            new CustomEvent<LocalStorageEventDetail>(LOCAL_STORAGE_EVENT, {
-              detail: { key, value: serialized },
-            }),
-          );
-          return valueToStore;
-        } catch (error) {
-          console.warn(`Failed to save ${key} to localStorage:`, error);
-          return prev;
-        }
-      });
-    },
-    [key, serialize],
-  );
-
-  // Sync with localStorage changes from other tabs, and from other
-  // components sharing this key in this tab (see LOCAL_STORAGE_EVENT above).
-  useEffect(() => {
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === key && e.newValue !== null) {
-        try {
-          setState(deserialize(e.newValue));
-        } catch (error) {
-          console.warn(`Failed to sync ${key} from localStorage:`, error);
-        }
-      }
-    };
-    const handleLocalChange = (e: Event) => {
-      const detail = (e as CustomEvent<LocalStorageEventDetail>).detail;
-      if (detail?.key !== key) return;
       try {
-        setState(deserialize(detail.value));
+        const next = value instanceof Function ? value(parse(snapshot())) : value;
+        localStorage.setItem(key, serialize(next));
+        window.dispatchEvent(new CustomEvent<LocalStorageEventDetail>(LOCAL_STORAGE_EVENT, { detail: { key } }));
       } catch (error) {
-        console.warn(`Failed to sync ${key} from localStorage:`, error);
+        console.warn(`Failed to save ${key} to localStorage:`, error);
       }
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    window.addEventListener(LOCAL_STORAGE_EVENT, handleLocalChange);
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener(LOCAL_STORAGE_EVENT, handleLocalChange);
-    };
-  }, [key, deserialize]);
+    },
+    [key, serialize, parse, snapshot],
+  );
 
   return [state, setValue] as const;
 }

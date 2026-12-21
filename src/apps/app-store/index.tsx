@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Activity, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronLeft, LayoutGrid, Search, SquareCheckBig } from 'lucide-react';
 import { AppBody, AppLayout, AppToolbar, EmptyState } from '@/components/os/AppChrome';
 import { Button } from '@/components/ui/button';
@@ -60,68 +60,67 @@ export default function AppStoreApp({ params, setParams, setTitle }: AppProps) {
     setParams(next === 'installed' ? { view: next } : {});
   };
 
-  if (selected) {
-    return (
-      <AppLayout className="@container">
-        <AppToolbar>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-ml-1 h-8 gap-1 px-2 text-sm"
-            onClick={() => setParams(view === 'installed' ? { view } : {})}
-          >
-            <ChevronLeft className="size-4" aria-hidden />
-            {view === 'installed' ? 'Installed' : 'Discover'}
-          </Button>
-        </AppToolbar>
-        <AppBody>
-          <AppDetail app={selected} store={store} onSelect={select} />
-        </AppBody>
-      </AppLayout>
-    );
-  }
-
   const installedCount = APPS.filter(store.isEnabled).length;
 
   return (
     <AppLayout className="@container">
-      <AppToolbar className="gap-3">
-        <div role="group" aria-label="Store sections" className="flex shrink-0 rounded-xl bg-muted p-1">
-          <ViewButton active={view === 'discover'} onClick={() => goTo('discover')} icon={<LayoutGrid className="size-4" aria-hidden />}>
-            Discover
-          </ViewButton>
-          <ViewButton active={view === 'installed'} onClick={() => goTo('installed')} icon={<SquareCheckBig className="size-4" aria-hidden />}>
-            Installed
-            <span className="ml-1 hidden tabular-nums text-muted-foreground @md:inline">{installedCount}</span>
-          </ViewButton>
-        </div>
-        <div className="relative min-w-0 flex-1 @2xl:ml-auto @2xl:max-w-64">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search apps"
-            aria-label="Search apps"
-            className="h-9 rounded-xl bg-muted/60 pl-8 text-sm"
-          />
-        </div>
-      </AppToolbar>
+      {selected && (
+        <>
+          <AppToolbar>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-1 gap-1 px-2 text-sm"
+              onClick={() => setParams(view === 'installed' ? { view } : {})}
+            >
+              <ChevronLeft className="size-4" aria-hidden />
+              {query.trim() ? 'Search results' : view === 'installed' ? 'Installed' : 'Discover'}
+            </Button>
+          </AppToolbar>
+          <AppBody key={selected.id}>
+            <AppDetail app={selected} store={store} onSelect={select} />
+          </AppBody>
+        </>
+      )}
+      <Activity mode={selected ? 'hidden' : 'visible'}>
+        <AppToolbar className="gap-2">
+          <div role="group" aria-label="Store sections" className="flex w-full shrink-0 rounded-xl bg-muted p-1 @lg:w-auto">
+            <ViewButton active={view === 'discover'} onClick={() => goTo('discover')} icon={<LayoutGrid className="size-4" aria-hidden />}>
+              Discover
+            </ViewButton>
+            <ViewButton active={view === 'installed'} onClick={() => goTo('installed')} icon={<SquareCheckBig className="size-4" aria-hidden />}>
+              Installed
+              <span className="ml-1 hidden tabular-nums text-muted-foreground @sm:inline">{installedCount}</span>
+            </ViewButton>
+          </div>
+          <div className="relative w-full @lg:ml-auto @lg:min-w-0 @lg:flex-1 @lg:max-w-64">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={view === 'installed' ? 'Search installed apps' : 'Search apps'}
+              aria-label="Search apps"
+              className="h-9 rounded-xl bg-muted/60 pl-8"
+            />
+          </div>
+        </AppToolbar>
 
-      <AppBody>
-        <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-10 @xl:px-6 @xl:pt-8">
-          {query.trim() ? (
-            <SearchResults query={query} store={store} onSelect={select} />
-          ) : view === 'installed' ? (
-            <InstalledView store={store} installedCount={installedCount} onSelect={select} />
-          ) : (
-            <DiscoverView store={store} onSelect={select} />
-          )}
-        </div>
-      </AppBody>
+        <AppBody key={`${view}:${query.trim()}`}>
+          <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-10 @xl:px-6 @xl:pt-8">
+            {query.trim() ? (
+              <SearchResults query={query} store={store} onSelect={select} view={view} onDiscover={() => setParams({})} />
+            ) : view === 'installed' ? (
+              <InstalledView store={store} installedCount={installedCount} onSelect={select} />
+            ) : (
+              <DiscoverView store={store} onSelect={select} />
+            )}
+          </div>
+        </AppBody>
+      </Activity>
     </AppLayout>
   );
 }
@@ -143,12 +142,12 @@ function ViewButton({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+        'flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg @lg:flex-none px-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
         active ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
       )}
     >
       {icon}
-      <span className="sr-only @sm:not-sr-only">{children}</span>
+      <span>{children}</span>
     </button>
   );
 }
@@ -156,7 +155,7 @@ function ViewButton({
 function PageTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-      <div>
+      <div className="min-w-0 wrap-anywhere">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">{eyebrow}</p>
         <h1 className="text-3xl font-extrabold tracking-tight @xl:text-[2.5rem] @xl:leading-tight">{title}</h1>
       </div>
@@ -260,16 +259,21 @@ function StoreGrid({
 }
 
 function SearchResults({
+  view,
+  onDiscover,
   query,
   store,
   onSelect,
 }: {
+  view: View;
+  onDiscover: () => void;
   query: string;
   store: Store;
   onSelect: (app: AppDefinition) => void;
 }) {
   const needle = query.trim().toLowerCase();
-  const results = APPS.filter(
+  const catalog = view === 'installed' ? APPS.filter(store.isEnabled) : APPS;
+  const results = catalog.filter(
     (app) =>
       app.title.toLowerCase().includes(needle) ||
       app.description.toLowerCase().includes(needle) ||
@@ -278,9 +282,13 @@ function SearchResults({
 
   return (
     <>
-      <PageTitle eyebrow="Search" title={`“${query.trim()}”`} />
+      <PageTitle eyebrow={view === 'installed' ? 'Installed apps' : 'Search'} title={`“${query.trim()}”`} />
       {results.length === 0 ? (
-        <EmptyState title="No apps match" hint="Try a different search term." />
+        <EmptyState
+          title={view === 'installed' ? 'No installed apps match' : 'No apps match'}
+          hint="Try a different name or category."
+          action={view === 'installed' && <Button variant="outline" onClick={onDiscover}>Search all apps</Button>}
+        />
       ) : (
         <section aria-label="Search results" className="space-y-2">
           <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -307,14 +315,14 @@ function InstalledView({
   const builtIn = installed.filter((app) => app.locked);
 
   const removeAction = (app: AppDefinition) => (
-    <div className="flex shrink-0 items-center gap-1">
+    <div className="flex shrink-0 flex-col items-center gap-1 @md:flex-row">
       <StorePill label={`Open ${app.title}`} onClick={() => store.openApp(app.id)}>
         Open
       </StorePill>
       <Button
         variant="ghost"
         size="sm"
-        className="h-8 rounded-full px-3 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+        className="h-10 rounded-full px-3 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
         onClick={() => store.setInstalled(app, false)}
         aria-label={`Remove ${app.title}`}
       >
@@ -331,8 +339,7 @@ function InstalledView({
         </Button>
       </PageTitle>
       <p className="mb-6 max-w-prose text-sm leading-relaxed text-muted-foreground">
-        Installed apps show up on your desktop, in menus and in search. Removing one only hides it — your data stays on
-        Nostr and you can get the app back at any time.
+        Removing an app closes its windows and hides it from your home screen. Your data stays on Nostr.
       </p>
 
       <div className="space-y-8">
@@ -393,7 +400,7 @@ function AppDetail({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 rounded-full px-3 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                className="h-10 rounded-full px-3 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => store.setInstalled(app, false)}
               >
                 Remove
@@ -421,7 +428,7 @@ function AppDetail({
             ? 'It is built in and always available, so you can always find your way back to your apps and settings.'
             : installed
               ? 'It is on your desktop and in your menus. Removing it only hides it — you can get it back any time.'
-              : 'Get it to add it to your desktop, menus and search. Nothing is downloaded, and you can remove it any time.'}
+              : 'Choose Get to add this app to your home screen and menus. You can remove it at any time.'}
         </p>
       </section>
 

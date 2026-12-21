@@ -3,6 +3,7 @@ import { Loader2, Send, Trash2 } from 'lucide-react';
 import { PowControl, PowStatus } from '@/components/nostr/PowControl';
 import { AppBody, AppLayout, AppToolbar } from '@/components/os/AppChrome';
 import { Button } from '@/components/ui/button';
+import { LoginArea } from '@/components/auth/LoginArea';
 import { Textarea } from '@/components/ui/textarea';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
@@ -38,7 +39,8 @@ export function DraftNote({ onPublished }: { onPublished: (id: string) => void }
     try {
       const event = await publish.mutateAsync({ kind: 1, content: trimmed, tags: [], pow: pow.begin() });
       pow.end();
-      setDraft('');
+      // Another window may have edited the shared draft during signing.
+      setDraft((current) => current === draft ? '' : current);
       toast({ title: 'Note published' });
       onPublished(event.id);
     } catch (error) {
@@ -76,7 +78,7 @@ export function DraftNote({ onPublished }: { onPublished: (id: string) => void }
               onBlur={() => setConfirmingDiscard(false)}
             >
               <Trash2 className="size-3.5" aria-hidden />
-              {confirmingDiscard ? 'Click again to discard' : 'Discard draft'}
+              {confirmingDiscard ? 'Confirm discard' : 'Discard draft'}
             </Button>
           )}
           {user && (
@@ -102,6 +104,7 @@ export function DraftNote({ onPublished }: { onPublished: (id: string) => void }
 
       <AppBody className="app-canvas flex flex-col gap-3 p-4">
         <Textarea
+          readOnly={publish.isPending}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           aria-label="New note"
@@ -109,8 +112,11 @@ export function DraftNote({ onPublished }: { onPublished: (id: string) => void }
           autoFocus
           className="app-panel min-h-40 flex-1 resize-none rounded-2xl bg-card p-5 text-lg leading-relaxed focus-visible:ring-2 md:text-lg"
         />
-        <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-          <span>Local draft on this device.{!user && ' Sign in to publish.'}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+          <span className="flex items-center gap-2">
+            <LoginArea />
+            {user ? 'Local draft on this device' : 'to publish'}
+          </span>
           <span className="tabular-nums">{wordCount} {wordCount === 1 ? 'word' : 'words'}</span>
         </div>
       </AppBody>
